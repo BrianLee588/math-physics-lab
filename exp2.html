@@ -1,100 +1,97 @@
-<<<<<<< HEAD
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>實驗二：斜面運動模擬</title>
-    <!-- 引入 Tailwind CSS -->
+    <title>實驗 02：斜坡下滑運動 - 物理模擬實驗室</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['\\(', '\\)'], ['$', '$']] }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
 </head>
 <body class="bg-gray-900 text-gray-100 font-sans min-h-screen flex flex-col justify-between">
 
-    <!-- 導覽列 -->
+    <!-- 頂部導覽列 Navbar -->
     <nav class="bg-gray-800 border-b border-gray-700 px-6 py-4 flex justify-between items-center">
-        <a href="index.html" class="text-sm text-cyan-400 hover:underline">← 返回實驗列表首頁</a>
-        <span class="text-gray-400 font-medium">NCCU 應數實驗室</span>
+        <a href="index.html" class="text-xl font-bold text-cyan-400 tracking-wider hover:text-cyan-300 transition">⚡ NCCU AM - Interactive Lab</a>
+        <div class="space-x-4 text-sm text-gray-300">
+            <a href="index.html#experiments" class="hover:text-cyan-400 transition">實驗列表</a>
+            <a href="index.html#about" class="hover:text-cyan-400 transition">關於我們</a>
+        </div>
     </nav>
 
-    <!-- 實驗核心版面 (左側說明，右側嵌入模擬器) -->
-    <main class="max-w-6xl mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-3 gap-8 w-full flex-grow">
-        
-        <!-- 左側：實驗介紹與數學原理 -->
-        <div class="lg:col-span-1 bg-gray-800 border border-gray-700 p-6 rounded-xl shadow-lg">
-            <h1 class="text-2xl font-bold text-cyan-300 mb-3">實驗二：斜面運動</h1>
-            <p class="text-gray-300 text-sm leading-relaxed mb-6">
-                本實驗探討物體在無摩擦力之傾斜平面上的下滑運動，分析斜面夾角 $\theta$ 如何影響重力加速度分量與物體下滑速度。
-            </p>
-            <div class="bg-gray-900 p-4 rounded-lg border border-gray-700 text-xs text-gray-400 space-y-2">
-                <p><strong class="text-gray-300">使用說明：</strong></p>
-                <p>1. 調整右側滑桿設定斜面角度與質量。</p>
-                <p>2. 點擊「播放」觀察方塊沿斜面下滑的動態變化。</p>
+    <!-- 主要內容區 -->
+    <main class="max-w-7xl w-full mx-auto px-6 py-8 flex-grow">
+        <!-- 麵包屑與導航按鈕 -->
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+            <div>
+                <span class="text-xs font-semibold bg-cyan-900 text-cyan-300 px-2.5 py-1 rounded">實驗 02</span>
+                <h1 class="text-3xl font-extrabold text-white mt-2">斜坡下滑運動</h1>
+            </div>
+            <div class="flex gap-2">
+                <a href="exp1.html" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-medium rounded-lg border border-gray-700 transition">← 上一個實驗</a>
+                <a href="index.html" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-medium rounded-lg transition">回實驗首頁</a>
+                <a href="exp3.html" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-medium rounded-lg border border-gray-700 transition">下一個實驗 →</a>
             </div>
         </div>
 
-        <!-- 右側：嵌入斜面運動模擬器 (incline.html) -->
-        <div class="lg:col-span-2 bg-gray-800 border border-gray-700 p-6 rounded-xl shadow-lg flex flex-col justify-center items-center min-h-[500px]">
-            <div id="simulation-slot" class="w-full h-full flex flex-col items-center justify-center">
-                <iframe src="incline.html" class="w-full h-[600px] border-0 rounded-lg" title="斜面運動模擬器"></iframe>
-            </div>
-        </div>
+        <!-- 左側說明 + 右側模擬器 iframe -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <aside class="lg:col-span-4 bg-gray-800 border border-gray-700 rounded-xl p-6 space-y-5 shadow-lg">
+                <div>
+                    <h2 class="text-lg font-bold text-cyan-300 mb-2">實驗簡介</h2>
+                    <p class="text-sm text-gray-300 leading-relaxed">
+                        探討物體在斜面上滑動時，重力在平行與垂直斜面方向的分力、正向力與摩擦力如何共同決定物體的加速度與下滑行為。
+                    </p>
+                </div>
 
+                <div class="border-t border-gray-700 pt-4">
+                    <h2 class="text-lg font-bold text-cyan-300 mb-2">相關公式</h2>
+                    <div class="bg-gray-900 border border-gray-700 rounded-lg p-3 text-sm text-gray-200 space-y-2">
+                        <p>• 重力平行與垂直分量：\( mg\sin\theta \)、\( N = mg\cos\theta \)</p>
+                        <p>• 動摩擦力大小：\( f_k = \mu_k N = \mu_k mg\cos\theta \)</p>
+                        <p>• 下滑加速度：\( a = g(\sin\theta - \mu_k\cos\theta) \)</p>
+                    </div>
+                </div>
+
+                <div class="border-t border-gray-700 pt-4">
+                    <h2 class="text-lg font-bold text-cyan-300 mb-2">操作說明</h2>
+                    <ol class="list-decimal pl-5 text-sm text-gray-300 space-y-1.5">
+                        <li>調整質量 \( m \)、斜面仰角 \( \theta \) 與摩擦係數 \( \mu \)。</li>
+                        <li>點擊「播放」觀察物體沿斜坡下滑或靜止／減速的情形。</li>
+                        <li>對照不同角度與摩擦力下，各項分力與運動曲線的差異。</li>
+                    </ol>
+                </div>
+            </aside>
+
+            <section class="lg:col-span-8 bg-gray-800 border border-gray-700 rounded-xl p-2 shadow-lg overflow-hidden">
+                <iframe
+                    id="sim-frame"
+                    src="incline.html"
+                    title="斜坡下滑運動模擬器"
+                    class="w-full rounded-lg bg-white border-0"
+                    style="height: 820px;"
+                    scrolling="no">
+                </iframe>
+            </section>
+        </div>
     </main>
 
     <!-- 頁尾 -->
-    <footer class="bg-gray-800 border-t border-gray-700 text-center py-4 text-xs text-gray-500">
-        NCCU Applied Mathematics
+    <footer class="bg-gray-800 border-t border-gray-700 text-center py-6 text-sm text-gray-500 mt-10">
+        © 2026 NCCU Applied Mathematics Group Project. All Rights Reserved.
     </footer>
 
+    <script>
+        const simFrame = document.getElementById('sim-frame');
+        window.addEventListener('message', (event) => {
+            if (event.data && event.data.type === 'iframe-height' && typeof event.data.height === 'number') {
+                simFrame.style.height = (event.data.height + 16) + 'px';
+            }
+        });
+    </script>
 </body>
-=======
-<!DOCTYPE html>
-<html lang="zh-TW">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>互動數學物理實驗室</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-900 text-gray-100 font-sans min-h-screen flex flex-col justify-between">
-
-    <!-- 導覽列 -->
-    <nav class="bg-gray-800 border-b border-gray-700 px-6 py-4 flex justify-between items-center">
-        <a href="index.html" class="text-sm text-cyan-400 hover:underline">← 返回實驗列表首頁</a>
-        <span class="text-gray-400 font-medium">NCCU 應數實驗室</span>
-    </nav>
-
-    <!-- 實驗核心版面 (左側說明，右側挖空放模擬器) -->
-    <main class="max-w-6xl mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-3 gap-8 w-full flex-grow">
-        
-        <!-- 左側：實驗介紹與數學原理 -->
-        <div class="lg:col-span-1 bg-gray-800 border border-gray-700 p-6 rounded-xl shadow-lg">
-            <h1 class="text-2xl font-bold text-cyan-300 mb-3">實驗內容介紹</h1>
-            <p class="text-gray-300 text-sm leading-relaxed mb-6">
-                本實驗為小組成員開發之數學與物理動態模擬專案，透過互動介面觀察函數與物理模型的視覺化表現。
-            </p>
-            <div class="bg-gray-900 p-4 rounded-lg border border-gray-700 text-xs text-gray-400 space-y-2">
-                <p><strong class="text-gray-300">使用說明：</strong></p>
-                <p>1. 調整右側參數或操作互動介面。</p>
-                <p>2. 觀察即時運算與圖形變化。</p>
-            </div>
-        </div>
-
-        <!-- 右側：挖好的核心坑 (等待一週後組員交出 Python 程式交給我轉譯) -->
-        <div class="lg:col-span-2 bg-gray-800 border border-gray-700 p-6 rounded-xl shadow-lg flex flex-col justify-center items-center min-h-[500px]">
-            <div id="simulation-slot" class="w-full h-full flex flex-col items-center justify-center border-2 border-dashed border-gray-600 rounded-lg p-8">
-                <span class="text-cyan-400 font-semibold mb-2 text-lg">🚀 模擬程式預留區 (Placeholder)</span>
-                <span class="text-gray-500 text-sm text-center">等待組員交出 Python 原始碼，屆時將由 AI 協助轉譯嵌入至此處。</span>
-            </div>
-        </div>
-
-    </main>
-
-    <!-- 頁尾 -->
-    <footer class="bg-gray-800 border-t border-gray-700 text-center py-4 text-xs text-gray-500">
-        NCCU Applied Mathematics
-    </footer>
-
-</body>
->>>>>>> 95cdb76d806c235c148377151c2e4333db4d3ee4
 </html>

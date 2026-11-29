@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>斜拋運動 | 飛行距離、時間與仰角</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['\\(', '\\)'], ['$', '$']] }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+</head>
+<body class="bg-gray-100 font-sans p-6">
+
+    <div class="max-w-4xl mx-auto bg-white p-6 rounded-xl shadow-lg">
+        <!-- 標題 -->
+        <h1 class="text-2xl font-bold text-center text-gray-800 mb-4">斜拋運動 | 飛行距離、時間與仰角</h1>
+
+        <!-- 模擬畫布與即時數據 -->
+        <div class="border border-gray-300 rounded-lg p-4 bg-white mb-6">
+            <div id="status-bar" class="text-sm font-semibold text-gray-700 mb-2 bg-gray-50 p-2 rounded border flex flex-wrap gap-x-2 gap-y-1">
+                <span>t = <span id="val-t">0.00</span> s</span> |
+                <span>x = <span id="val-x">0.00</span> m</span> |
+                <span>y = <span id="val-y">0.00</span> m</span> |
+                <span>vx = <span id="val-vx">0.00</span> m/s</span> |
+                <span>vy = <span id="val-vy">0.00</span> m/s</span> |
+                <span class="text-blue-700">總飛行時間 T = <span id="val-T">0.00</span> s</span> |
+                <span class="text-blue-700">水平射程 R = <span id="val-R">0.00</span> m</span>
+            </div>
+            <canvas id="simCanvas" width="750" height="270" class="w-full bg-white border border-gray-300 rounded"></canvas>
+            <div class="text-right text-xs text-gray-500 mt-1">藍色虛線：拋射軌跡 ｜ 紅點：最高點 ｜ 橘色圓點：物體位置 ｜ 綠色箭頭：速度向量</div>
+        </div>
+
+        <!-- 圖表區域 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div class="bg-white p-3 border rounded-lg">
+                <h3 class="text-sm font-bold text-gray-700 text-center mb-1">水平位置 - 時間圖 x-t</h3>
+                <canvas id="xChart" height="120"></canvas>
+            </div>
+            <div class="bg-white p-3 border rounded-lg">
+                <h3 class="text-sm font-bold text-gray-700 text-center mb-1">鉛直高度 - 時間圖 y-t</h3>
+                <canvas id="yChart" height="120"></canvas>
+            </div>
+        </div>
+
+        <!-- 互動控制拉桿 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-gray-50 p-4 rounded-lg border">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">初速度 v₀ (m/s): <span id="slider-v0-val" class="font-bold">20.0</span></label>
+                <input type="range" id="slider-v0" min="5" max="40" step="0.5" value="20" class="w-full cursor-pointer">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">仰角 θ (度): <span id="slider-theta-val" class="font-bold">45°</span></label>
+                <input type="range" id="slider-theta" min="5" max="85" step="1" value="45" class="w-full cursor-pointer">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">重力加速度 g (m/s²): <span id="slider-g-val" class="font-bold">9.8</span></label>
+                <input type="range" id="slider-g" min="1.6" max="24.8" step="0.1" value="9.8" class="w-full cursor-pointer">
+            </div>
+        </div>
+
+        <!-- 控制按鈕 -->
+        <div class="flex flex-wrap justify-center items-center gap-4 mb-6">
+            <button id="btn-play" type="button" class="px-5 py-2 bg-blue-600 text-white font-medium rounded-lg shadow hover:bg-blue-700 transition">播放</button>
+            <button id="btn-pause" type="button" class="px-5 py-2 bg-amber-500 text-white font-medium rounded-lg shadow hover:bg-amber-600 transition">暫停</button>
+            <button id="btn-reset" type="button" class="px-5 py-2 bg-gray-600 text-white font-medium rounded-lg shadow hover:bg-gray-700 transition">重置</button>
+            <label class="text-sm text-gray-700">播放速度
+                <select id="speed" class="ml-1 border border-gray-300 rounded px-2 py-1 bg-white">
+                    <option value="1">1×</option>
+                    <option value="0.5">0.5×</option>
+                    <option value="0.25">0.25×</option>
+                </select>
+            </label>
+        </div>
+
+        <!-- 公式與觀察重點 -->
+        <div class="bg-gray-50 border rounded-lg p-4 text-sm text-gray-700 leading-relaxed">
+            <div class="text-center bg-blue-50 border border-dashed border-blue-300 rounded-lg py-2 px-3 mb-3">
+                \( x(t) = v_0\cos\theta \cdot t \quad , \quad y(t) = v_0\sin\theta \cdot t - \frac{1}{2}gt^2 \quad , \quad R = \frac{v_0^2\sin(2\theta)}{g} \)
+            </div>
+            <p class="font-bold mb-1">觀察重點</p>
+            <ul class="list-disc pl-5 space-y-1">
+                <li>水平方向速度 \( v_x = v_0\cos\theta \) 維持定值；鉛直方向受重力影響，在最高點時 \( v_y = 0 \)。</li>
+                <li>當初速 \( v_0 \) 與重力 \( g \) 固定時，仰角 \( \theta = 45^\circ \) 可獲得最大水平射程 \( R \)。</li>
+                <li>互補仰角（例如 \( 30^\circ \) 與 \( 60^\circ \)）在等高地面落地時具有相同的水平射程，但飛行時間不同。</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let v0 = 20.0, thetaDeg = 45, g = 9.8, speed = 1;
+        let t = 0.0;
+        let isPlaying = false;
+        let lastTs = null, lastSample = 0;
+
+        let timeData = [], xData = [], yData = [];
+
+        function rad() {
+            return thetaDeg * Math.PI / 180;
+        }
+
+        function flightTime() {
+            const vy0 = v0 * Math.sin(rad());
+            return Math.max(0.01, (2 * vy0) / g);
+        }
+
+        function maxHeight() {
+            const vy0 = v0 * Math.sin(rad());
+            return Math.max(0.1, (vy0 * vy0) / (2 * g));
+        }
+
+        function rangeX() {
+            const vx0 = v0 * Math.cos(rad());
+            return Math.max(0, vx0 * flightTime());
+        }
+
+        function posAt(time) {
+            const T = flightTime();
+            const clampedT = Math.max(0, Math.min(time, T));
+            const a = rad();
+            const x = v0 * Math.cos(a) * clampedT;
+            const y = Math.max(0, v0 * Math.sin(a) * clampedT - 0.5 * g * clampedT * clampedT);
+            const vx = v0 * Math.cos(a);
+            const vy = clampedT >= T ? -v0 * Math.sin(a) : (v0 * Math.sin(a) - g * clampedT);
+            return { x, y, vx, vy };
+        }
+
+        function makeChart(id, dataArr, color, yTitle) {
+            return new Chart(document.getElementById(id).getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: timeData,
+                    datasets: [{
+                        label: yTitle,
+                        data: dataArr,
+                        borderColor: color,
+                        borderWidth: 2,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    animation: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { title: { display: true, text: '時間 (秒)' }, ticks: { maxTicksLimit: 6 } },
+                        y: { title: { display: true, text: yTitle }, beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        const xChart = makeChart('xChart', xData, '#2563eb', 'x (m)');
+        const yChart = makeChart('yChart', yData, '#0d9488', 'y (m)');
+        const charts = [xChart, yChart];
+
+        function pushSample() {
+            if (timeData.length > 120) {
+                [timeData, xData, yData].forEach(arr => arr.shift());
+            }
+            const p = posAt(t);
+            timeData.push(t.toFixed(2));
+            xData.push(Number(p.x.toFixed(2)));
+            yData.push(Number(p.y.toFixed(2)));
+            charts.forEach(c => c.update('none'));
+        }
+
+        function clearData() {
+            [timeData, xData, yData].forEach(arr => { arr.length = 0; });
+            lastSample = 0;
+        }
+
+        function drawArrow(fromX, fromY, toX, toY, color) {
+            const dx = toX - fromX;
+            const dy = toY - fromY;
+            if (Math.hypot(dx, dy) < 2) return;
+
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+
+            const head = 7;
+            const angle = Math.atan2(dy, dx);
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - head * Math.cos(angle - Math.PI / 6), toY - head * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - head * Math.cos(angle + Math.PI / 6), toY - head * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const padLeft = 45, padRight = 25, padTop = 24, padBottom = 34;
+            const plotW = canvas.width - padLeft - padRight;
+            const plotH = canvas.height - padTop - padBottom;
+            const groundY = padTop + plotH;
+
+            const T = flightTime();
+            const H = maxHeight();
+            const R = rangeX();
+
+            const maxR = Math.max(10, R * 1.15);
+            const maxH = Math.max(5, H * 1.25);
+            const scale = Math.min(plotW / maxR, plotH / maxH);
+
+            const toCanvasX = mx => padLeft + mx * scale;
+            const toCanvasY = my => groundY - my * scale;
+
+            // 地面基準線
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, groundY);
+            ctx.lineTo(canvas.width - padRight, groundY);
+            ctx.stroke();
+
+            // 完整參考拋物線（藍色虛線）
+            ctx.save();
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = '#93c5fd';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            const steps = 60;
+            for (let i = 0; i <= steps; i++) {
+                const st = (T * i) / steps;
+                const pt = posAt(st);
+                const cx = toCanvasX(pt.x);
+                const cy = toCanvasY(pt.y);
+                if (i === 0) ctx.moveTo(cx, cy);
+                else ctx.lineTo(cx, cy);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // 最高點標記
+            const peak = posAt(T / 2);
+            const peakX = toCanvasX(peak.x);
+            const peakY = toCanvasY(peak.y);
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(peakX, peakY, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#b91c1c';
+            ctx.font = '11px sans-serif';
+            ctx.fillText(`最高點 (${peak.y.toFixed(1)}m)`, Math.min(canvas.width - 95, peakX + 6), Math.max(14, peakY - 4));
+
+            // 當前位置與速度箭頭（限制箭頭最大長度避免過長）
+            const cur = posAt(t);
+            const bx = toCanvasX(cur.x);
+            const by = toCanvasY(cur.y);
+
+            const rawVecX = cur.vx * 2.0;
+            const rawVecY = -cur.vy * 2.0;
+            const vecLen = Math.hypot(rawVecX, rawVecY);
+            const maxVecLen = 75;
+            const vecScale = vecLen > maxVecLen ? maxVecLen / vecLen : 1;
+            drawArrow(bx, by, bx + rawVecX * vecScale, by + rawVecY * vecScale, '#16a34a');
+
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(bx, by, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // 更新數值列
+            document.getElementById('val-t').innerText = t.toFixed(2);
+            document.getElementById('val-x').innerText = cur.x.toFixed(2);
+            document.getElementById('val-y').innerText = cur.y.toFixed(2);
+            document.getElementById('val-vx').innerText = cur.vx.toFixed(2);
+            document.getElementById('val-vy').innerText = cur.vy.toFixed(2);
+            document.getElementById('val-T').innerText = T.toFixed(2);
+            document.getElementById('val-R').innerText = R.toFixed(2);
+        }
+
+        function resetSimulation() {
+            isPlaying = false;
+            lastTs = null;
+            t = 0.0;
+            clearData();
+            pushSample();
+            charts.forEach(c => c.update());
+            draw();
+        }
+
+        function updateParams() {
+            v0 = parseFloat(document.getElementById('slider-v0').value);
+            thetaDeg = parseFloat(document.getElementById('slider-theta').value);
+            g = parseFloat(document.getElementById('slider-g').value);
+
+            document.getElementById('slider-v0-val').innerText = v0.toFixed(1);
+            document.getElementById('slider-theta-val').innerText = `${thetaDeg}°`;
+            document.getElementById('slider-g-val').innerText = g.toFixed(1);
+            resetSimulation();
+        }
+
+        function frame(ts) {
+            if (isPlaying) {
+                if (lastTs !== null) {
+                    const dt = Math.min(0.05, (ts - lastTs) / 1000) * speed;
+                    t += dt;
+                    const T = flightTime();
+                    let finished = false;
+                    if (t >= T) {
+                        t = T;
+                        finished = true;
+                    }
+                    if (t - lastSample >= 0.04 || finished) {
+                        lastSample = t;
+                        pushSample();
+                    }
+                    if (finished) {
+                        isPlaying = false;
+                        lastTs = null;
+                    } else {
+                        lastTs = ts;
+                    }
+                } else {
+                    lastTs = ts;
+                }
+                draw();
+            } else {
+                lastTs = null;
+            }
+            requestAnimationFrame(frame);
+        }
+
+        ['slider-v0', 'slider-theta', 'slider-g'].forEach(id =>
+            document.getElementById(id).addEventListener('input', updateParams));
+        document.getElementById('speed').addEventListener('change', e => {
+            speed = parseFloat(e.target.value);
+        });
+        document.getElementById('btn-play').addEventListener('click', () => {
+            if (t >= flightTime()) {
+                t = 0;
+                clearData();
+                pushSample();
+            }
+            isPlaying = true;
+        });
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            isPlaying = false;
+        });
+        document.getElementById('btn-reset').addEventListener('click', resetSimulation);
+
+        function reportHeight() {
+            if (window.parent !== window) {
+                window.parent.postMessage({ type: 'iframe-height', height: document.documentElement.scrollHeight }, '*');
+            }
+        }
+        window.addEventListener('load', () => {
+            reportHeight();
+            setTimeout(reportHeight, 300);
+        });
+        window.addEventListener('resize', reportHeight);
+        if (window.ResizeObserver) new ResizeObserver(reportHeight).observe(document.body);
+
+        updateParams();
+        requestAnimationFrame(frame);
+    </script>
+</body>
+</html>

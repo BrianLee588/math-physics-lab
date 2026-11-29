@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>圓周運動</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['\\(', '\\)'], ['$', '$']] }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+</head>
+<body class="bg-gray-100 font-sans p-6">
+
+    <div class="max-w-4xl mx-auto bg-white p-6 rounded-xl shadow-lg">
+        <!-- 標題 -->
+        <h1 class="text-2xl font-bold text-center text-gray-800 mb-4">圓周運動 | 靜摩擦力要設多少球才可以不飛出去？</h1>
+
+        <!-- 模擬畫布 -->
+        <div class="border border-gray-300 rounded-lg p-4 bg-white mb-6">
+            <div id="status-bar" class="text-sm font-semibold text-gray-700 mb-2 bg-gray-50 p-2 rounded border flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>m = <span id="val-m">5.0</span> kg</span> |
+                <span>r₀ = <span id="val-r0">2.0</span> m</span> |
+                <span>當前 r = <span id="val-r">2.00</span> m</span> |
+                <span>ω = <span id="val-w">1.5</span> rad/s</span> |
+                <span>Fc = <span id="val-fc">22.5</span> N</span> |
+                <span>fmax = <span id="val-fmax">24.5</span> N</span> |
+                <span class="text-blue-700">臨界 μcrit = <span id="val-mucrit">0.46</span></span>
+                <span id="slip-badge" class="hidden ml-1 text-red-600 font-bold">⚠️ 打滑外甩中 (μ &lt; μcrit)</span>
+            </div>
+            <canvas id="simCanvas" width="750" height="280" class="w-full bg-white border border-gray-300 rounded"></canvas>
+            <div class="text-right text-xs text-gray-500 mt-1">灰虛線：原本設定半徑 r₀ ｜ 橘色圓點：物體位置 ｜ 當 μ &lt; μcrit（Fc &gt; μmg）時會向外滑移甩出</div>
+        </div>
+
+        <!-- 圖表區域 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div class="bg-white p-3 border rounded-lg">
+                <h3 class="text-sm font-bold text-gray-700 text-center mb-1">位置 - 時間圖 x-t（投影）</h3>
+                <canvas id="xChart" height="120"></canvas>
+            </div>
+            <div class="bg-white p-3 border rounded-lg">
+                <h3 class="text-sm font-bold text-gray-700 text-center mb-1">速度 - 時間圖 v-t（投影）</h3>
+                <canvas id="vChart" height="120"></canvas>
+            </div>
+        </div>
+
+        <!-- 臨界摩擦係數提示計算列 -->
+        <div class="mb-4 bg-blue-50 border border-blue-200 rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-sm text-blue-950">
+                <span class="font-bold">不打滑臨界摩擦係數計算：</span>
+                \( \mu_{\text{crit}} = \frac{r_0 \omega^2}{g} = \)
+                <span id="calc-mucrit" class="text-lg font-extrabold text-blue-700">0.46</span>
+                <span id="calc-status" class="ml-2 text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">目前 μ ≥ μcrit（穩定不打滑）</span>
+            </div>
+            <button id="btn-set-crit" type="button" class="text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg shadow-sm transition">
+                將 μ 設為臨界值 (0.46)
+            </button>
+        </div>
+
+        <!-- 互動控制拉桿 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-gray-50 p-4 rounded-lg border">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">質量 m (kg): <span id="slider-m-val" class="font-bold">5.0</span></label>
+                <input type="range" id="slider-m" min="1" max="20" step="0.5" value="5" class="w-full cursor-pointer">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">初始半徑 r₀ (m): <span id="slider-r-val" class="font-bold">2.0</span></label>
+                <input type="range" id="slider-r" min="0.5" max="3.5" step="0.1" value="2" class="w-full cursor-pointer">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">角速度 ω (rad/s): <span id="slider-w-val" class="font-bold">1.5</span></label>
+                <input type="range" id="slider-w" min="0.2" max="4" step="0.1" value="1.5" class="w-full cursor-pointer">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">
+                    摩擦係數 μ: <span id="slider-mu-val" class="font-bold">0.50</span>
+                    <span class="text-xs text-gray-500 ml-1">（臨界值 <span id="slider-mucrit-hint">0.46</span>）</span>
+                </label>
+                <input type="range" id="slider-mu" min="0" max="1.5" step="0.01" value="0.50" class="w-full cursor-pointer">
+            </div>
+        </div>
+
+        <!-- 控制按鈕 -->
+        <div class="flex flex-wrap justify-center items-center gap-4 mb-6">
+            <button id="btn-play" type="button" class="px-5 py-2 bg-blue-600 text-white font-medium rounded-lg shadow hover:bg-blue-700 transition">播放</button>
+            <button id="btn-pause" type="button" class="px-5 py-2 bg-amber-500 text-white font-medium rounded-lg shadow hover:bg-amber-600 transition">暫停</button>
+            <button id="btn-reset" type="button" class="px-5 py-2 bg-gray-600 text-white font-medium rounded-lg shadow hover:bg-gray-700 transition">重置</button>
+            <label class="text-sm text-gray-700">播放速度
+                <select id="speed" class="ml-1 border border-gray-300 rounded px-2 py-1 bg-white">
+                    <option value="1">1×</option>
+                    <option value="0.5">0.5×</option>
+                    <option value="0.25">0.25×</option>
+                </select>
+            </label>
+        </div>
+
+        <!-- 公式與觀察重點 -->
+        <div class="bg-gray-50 border rounded-lg p-4 text-sm text-gray-700 leading-relaxed">
+            <div class="text-center bg-blue-50 border border-dashed border-blue-300 rounded-lg py-2 px-3 mb-3">
+                \( F_c = m r \omega^2 = \frac{m v^2}{r} \quad , \quad f_{\max} = \mu m g \quad , \quad \mu_{\text{crit}} = \frac{r_0 \omega^2}{g} \)
+            </div>
+            <p class="font-bold mb-1">觀察重點與探究問題</p>
+            <ul class="list-disc pl-5 space-y-1">
+                <li>當 \( \mu \ge \mu_{\text{crit}} \) 時，最大靜摩擦力足夠提供向心力，物體穩定沿灰色虛線圓軌道旋轉。</li>
+                <li>將 \( \mu \) 調到低於臨界值 \( \mu_{\text{crit}} \)（例如先按「將 μ 設為臨界值」再往左微調一點），觀察球如何開始向外甩出。</li>
+                <li>改變質量 \( m \) 會同時等比例改變 \( F_c \) 與 \( f_{\max} \)，因此臨界摩擦係數 \( \mu_{\text{crit}} \) 與質量無關。</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const G = 9.8;
+
+        let m = 5.0, r0 = 2.0, r = 2.0, vr = 0.0, w = 1.5, mu = 0.50, speed = 1;
+        let t = 0.0, theta = 0.0;
+        let isPlaying = false;
+        let lastTs = null, lastSample = 0;
+
+        let timeData = [], xData = [], vData = [];
+
+        function makeChart(id, dataArr, color, yTitle) {
+            return new Chart(document.getElementById(id).getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: timeData,
+                    datasets: [{
+                        label: yTitle,
+                        data: dataArr,
+                        borderColor: color,
+                        borderWidth: 2,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    animation: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { title: { display: true, text: '時間 (秒)' }, ticks: { maxTicksLimit: 6 } },
+                        y: { title: { display: true, text: yTitle } }
+                    }
+                }
+            });
+        }
+
+        const xChart = makeChart('xChart', xData, '#3b82f6', 'x (m)');
+        const vChart = makeChart('vChart', vData, '#f59e0b', 'vx (m/s)');
+        const charts = [xChart, vChart];
+
+        function getMuCrit() {
+            return (r0 * w * w) / G;
+        }
+
+        function pushSample() {
+            if (timeData.length > 80) {
+                [timeData, xData, vData].forEach(arr => arr.shift());
+            }
+            const xProj = r * Math.cos(theta);
+            const vProj = vr * Math.cos(theta) - r * w * Math.sin(theta);
+            timeData.push(t.toFixed(1));
+            xData.push(Number(xProj.toFixed(2)));
+            vData.push(Number(vProj.toFixed(2)));
+            charts.forEach(c => c.update('none'));
+        }
+
+        function clearData() {
+            [timeData, xData, vData].forEach(arr => { arr.length = 0; });
+            lastSample = 0;
+        }
+
+        function updateParams() {
+            const prevR0 = r0;
+            m = parseFloat(document.getElementById('slider-m').value);
+            r0 = parseFloat(document.getElementById('slider-r').value);
+            w = parseFloat(document.getElementById('slider-w').value);
+            mu = parseFloat(document.getElementById('slider-mu').value);
+
+            if (r0 !== prevR0) {
+                r = r0;
+                vr = 0;
+            }
+
+            const muCrit = getMuCrit();
+            const muCritStr = muCrit.toFixed(2);
+
+            document.getElementById('slider-m-val').innerText = m.toFixed(1);
+            document.getElementById('slider-r-val').innerText = r0.toFixed(1);
+            document.getElementById('slider-w-val').innerText = w.toFixed(1);
+            document.getElementById('slider-mu-val').innerText = mu.toFixed(2);
+            document.getElementById('slider-mucrit-hint').innerText = muCritStr;
+            document.getElementById('calc-mucrit').innerText = muCritStr;
+            document.getElementById('btn-set-crit').innerText = `將 μ 設為臨界值 (${muCritStr})`;
+
+            const statusEl = document.getElementById('calc-status');
+            if (mu + 1e-6 >= muCrit) {
+                statusEl.innerText = '目前 μ ≥ μcrit（穩定不打滑）';
+                statusEl.className = 'ml-2 text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+            } else {
+                statusEl.innerText = '目前 μ < μcrit（會打滑外甩）';
+                statusEl.className = 'ml-2 text-xs font-semibold px-2 py-0.5 rounded bg-red-100 text-red-700';
+            }
+
+            draw();
+        }
+
+        function stepPhysics(dt) {
+            t += dt;
+            theta += w * dt;
+
+            const Fc = m * r * w * w;
+            const maxF = mu * m * G;
+            if (Fc > maxF + 1e-6) {
+                const ar = (Fc - maxF) / m;
+                vr += ar * dt;
+                r += vr * dt;
+            } else {
+                vr = 0;
+            }
+
+            const maxVisibleR = (Math.min(canvas.width, canvas.height) / 2 - 20) / 36;
+            if (r >= maxVisibleR) {
+                r = maxVisibleR;
+                isPlaying = false;
+                lastTs = null;
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const oX = canvas.width / 2;
+            const oY = canvas.height / 2;
+            const sc = 36;
+            const baseRadiusPx = r0 * sc;
+            const currentRadiusPx = r * sc;
+            const pX = oX + currentRadiusPx * Math.cos(theta);
+            const pY = oY + currentRadiusPx * Math.sin(theta);
+
+            // 原本設定的圓周軌道（灰色虛線）
+            ctx.save();
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(oX, oY, baseRadiusPx, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            // 若已向外滑移，畫出目前半徑的參考圓（淡紅虛線）
+            if (Math.abs(r - r0) > 0.01) {
+                ctx.save();
+                ctx.setLineDash([3, 4]);
+                ctx.strokeStyle = '#fca5a5';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(oX, oY, currentRadiusPx, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 圓心
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.arc(oX, oY, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 當前半徑連線
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(oX, oY);
+            ctx.lineTo(pX, pY);
+            ctx.stroke();
+
+            // 旋轉物體
+            const ballRadius = Math.max(7, Math.min(18, 7 + m * 0.45));
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(pX, pY, ballRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // 數值與打滑狀態更新
+            const Fc = m * r * w * w;
+            const maxF = mu * m * G;
+            const muCrit = getMuCrit();
+            const isSlipping = Fc > maxF + 1e-6;
+
+            document.getElementById('val-m').innerText = m.toFixed(1);
+            document.getElementById('val-r0').innerText = r0.toFixed(1);
+            document.getElementById('val-r').innerText = r.toFixed(2);
+            document.getElementById('val-w').innerText = w.toFixed(1);
+            document.getElementById('val-fc').innerText = Fc.toFixed(1);
+            document.getElementById('val-fmax').innerText = maxF.toFixed(1);
+            document.getElementById('val-mucrit').innerText = muCrit.toFixed(2);
+            document.getElementById('slip-badge').classList.toggle('hidden', !isSlipping);
+        }
+
+        function resetSimulation() {
+            isPlaying = false;
+            lastTs = null;
+            t = 0.0;
+            theta = 0.0;
+            r = r0;
+            vr = 0.0;
+            clearData();
+            pushSample();
+            charts.forEach(c => c.update());
+            draw();
+        }
+
+        function frame(ts) {
+            if (isPlaying) {
+                if (lastTs !== null) {
+                    const dt = Math.min(0.05, (ts - lastTs) / 1000) * speed;
+                    stepPhysics(dt);
+                    if (t - lastSample >= 0.05) {
+                        lastSample = t;
+                        pushSample();
+                    }
+                }
+                lastTs = ts;
+                draw();
+            } else {
+                lastTs = null;
+            }
+            requestAnimationFrame(frame);
+        }
+
+        ['slider-m', 'slider-r', 'slider-w', 'slider-mu'].forEach(id =>
+            document.getElementById(id).addEventListener('input', updateParams));
+        document.getElementById('btn-set-crit').addEventListener('click', () => {
+            const crit = Math.min(1.5, Math.ceil(getMuCrit() * 100) / 100);
+            document.getElementById('slider-mu').value = crit.toFixed(2);
+            updateParams();
+        });
+        document.getElementById('speed').addEventListener('change', e => {
+            speed = parseFloat(e.target.value);
+        });
+        document.getElementById('btn-play').addEventListener('click', () => {
+            isPlaying = true;
+        });
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            isPlaying = false;
+        });
+        document.getElementById('btn-reset').addEventListener('click', resetSimulation);
+
+        function reportHeight() {
+            if (window.parent !== window) {
+                window.parent.postMessage({ type: 'iframe-height', height: document.documentElement.scrollHeight }, '*');
+            }
+        }
+        window.addEventListener('load', reportHeight);
+        window.addEventListener('resize', reportHeight);
+        if (window.ResizeObserver) new ResizeObserver(reportHeight).observe(document.body);
+
+        updateParams();
+        resetSimulation();
+        requestAnimationFrame(frame);
+    </script>
+</body>
+</html>
