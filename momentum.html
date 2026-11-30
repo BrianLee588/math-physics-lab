@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>動量守恆與碰撞模擬</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-white text-slate-900 font-sans antialiased p-4">
+
+  <div id="sim-root" class="space-y-3.5">
+    <!-- 內層上方大標題（置中、放大、加粗） -->
+    <div class="text-center border-b border-slate-200 pb-3">
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">動量守恆與碰撞模擬</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">一維水平碰撞的總動量守恆與恢復係數 \( e \) 觀察</p>
+    </div>
+
+    <!-- 狀態列與即時數據 -->
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+      <div id="status-text" class="text-xs font-semibold text-cyan-800 bg-white px-3 py-1.5 rounded-lg border border-slate-200">
+        狀態：準備就緒（按下「播放」開始碰撞）
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+          <span class="text-slate-500">時間 t：</span>
+          <span id="val-t" class="font-mono font-bold text-slate-800">0.00 s</span>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+          <span class="text-slate-500">總動量 P：</span>
+          <span id="val-p" class="font-mono font-bold text-cyan-700">0.00 kg·m/s</span>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+          <span class="text-slate-500">總動能 Ek：</span>
+          <span id="val-ek" class="font-mono font-bold text-amber-600">0.00 J</span>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+          <span class="text-slate-500">碰撞類型：</span>
+          <span id="val-type" class="font-semibold text-slate-800">彈性碰撞</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 碰撞軌道畫布 -->
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+      <canvas id="sim-canvas" width="760" height="175" class="w-full h-40 sm:h-44 rounded-lg bg-white border border-slate-200 block"></canvas>
+    </div>
+
+    <!-- 控制按鈕（三等分滿寬方框） -->
+    <div class="flex gap-2 text-sm">
+      <button id="btn-play" type="button" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold py-2 px-3 rounded-lg transition">
+        播放
+      </button>
+      <button id="btn-pause" type="button" class="flex-1 bg-amber-500 hover:bg-amber-400 text-white font-semibold py-2 px-3 rounded-lg transition">
+        暫停
+      </button>
+      <button id="btn-reset" type="button" class="flex-1 bg-gray-700 hover:bg-gray-600 text-white font-semibold py-2 px-3 rounded-lg transition">
+        重置
+      </button>
+    </div>
+
+    <!-- 參數滑桿區 -->
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+      <div>
+        <div class="flex justify-between mb-1">
+          <label for="m1" class="font-semibold text-slate-700">質量 m₁ (kg)</label>
+          <span id="m1-val" class="font-mono font-bold text-cyan-700">2.0</span>
+        </div>
+        <input id="m1" type="range" min="0.5" max="10" step="0.5" value="2" class="w-full accent-cyan-600 cursor-pointer" />
+      </div>
+
+      <div>
+        <div class="flex justify-between mb-1">
+          <label for="m2" class="font-semibold text-slate-700">質量 m₂ (kg)</label>
+          <span id="m2-val" class="font-mono font-bold text-cyan-700">3.0</span>
+        </div>
+        <input id="m2" type="range" min="0.5" max="10" step="0.5" value="3" class="w-full accent-cyan-600 cursor-pointer" />
+      </div>
+
+      <div>
+        <div class="flex justify-between mb-1">
+          <label for="v1" class="font-semibold text-slate-700">初速 v₁ (m/s)</label>
+          <span id="v1-val" class="font-mono font-bold text-cyan-700">4.0</span>
+        </div>
+        <input id="v1" type="range" min="-6" max="8" step="0.5" value="4" class="w-full accent-cyan-600 cursor-pointer" />
+      </div>
+
+      <div>
+        <div class="flex justify-between mb-1">
+          <label for="v2" class="font-semibold text-slate-700">初速 v₂ (m/s)</label>
+          <span id="v2-val" class="font-mono font-bold text-cyan-700">-1.0</span>
+        </div>
+        <input id="v2" type="range" min="-8" max="6" step="0.5" value="-1" class="w-full accent-cyan-600 cursor-pointer" />
+      </div>
+
+      <div class="sm:col-span-2 lg:col-span-1">
+        <div class="flex justify-between mb-1">
+          <label for="restitution" class="font-semibold text-slate-700">恢復係數 e</label>
+          <span id="e-val" class="font-mono font-bold text-cyan-700">1.00</span>
+        </div>
+        <input id="restitution" type="range" min="0" max="1" step="0.05" value="1" class="w-full accent-cyan-600 cursor-pointer" />
+      </div>
+    </div>
+
+    <!-- 圖表區：X 軸與間距預先算好，隨當下時間 t 同步對應 -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="flex justify-between items-center text-xs font-bold text-slate-700 mb-1">
+          <span>系統總動量 P - t</span>
+          <span id="chart-t-label" class="font-mono text-cyan-700">t = 0.00s</span>
+        </div>
+        <div class="h-24">
+          <canvas id="momentum-chart"></canvas>
+        </div>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="flex justify-between items-center text-xs font-bold text-slate-700 mb-1">
+          <span>系統總動能 Ek - t</span>
+          <span id="chart-ek-label" class="font-mono text-amber-600">Ek = 0.00 J</span>
+        </div>
+        <div class="h-24">
+          <canvas id="energy-chart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const m1Input = document.getElementById('m1');
+    const m2Input = document.getElementById('m2');
+    const v1Input = document.getElementById('v1');
+    const v2Input = document.getElementById('v2');
+    const eInput = document.getElementById('restitution');
+
+    const m1Val = document.getElementById('m1-val');
+    const m2Val = document.getElementById('m2-val');
+    const v1Val = document.getElementById('v1-val');
+    const v2Val = document.getElementById('v2-val');
+    const eVal = document.getElementById('e-val');
+
+    const statusText = document.getElementById('status-text');
+    const valT = document.getElementById('val-t');
+    const valP = document.getElementById('val-p');
+    const valEk = document.getElementById('val-ek');
+    const valType = document.getElementById('val-type');
+
+    const btnPlay = document.getElementById('btn-play');
+    const btnPause = document.getElementById('btn-pause');
+    const btnReset = document.getElementById('btn-reset');
+
+    const pxPerMeter = 42;
+    const startX1 = 190;
+    const startX2 = 550;
+
+    let state = {
+      m1: 2,
+      m2: 3,
+      v1Init: 4,
+      v2Init: -1,
+      e: 1,
+      x1: startX1,
+      x2: startX2,
+      v1: 4,
+      v2: -1,
+      t: 0,
+      collided: false,
+      running: false,
+      lastFrameTime: null,
+      lastSentHeight: 0
+    };
+
+    const numSamples = 60;
+    let plannedTimes = [];
+    let plannedP = [];
+    let plannedEk = [];
+    let tTotalPlanned = 4.0;
+
+    function getCollisionTypeLabel(e) {
+      if (Math.abs(e - 1) < 1e-6) return '完全彈性碰撞 (e = 1.00)';
+      if (Math.abs(e) < 1e-6) return '完全非彈性碰撞 (e = 0.00)';
+      return `部分彈性碰撞 (e = ${e.toFixed(2)})`;
+    }
+
+    function getActiveSampleIndex() {
+      if (tTotalPlanned <= 0) return 0;
+      const ratio = Math.max(0, Math.min(1, state.t / tTotalPlanned));
+      return Math.min(numSamples, Math.round(ratio * numSamples));
+    }
+
+    function createLineChart(canvasId, color, yMin, yMax) {
+      const c = document.getElementById(canvasId).getContext('2d');
+      return new Chart(c, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [{
+            data: [],
+            borderColor: color,
+            backgroundColor: color,
+            borderWidth: 2,
+            pointRadius: (context) => {
+              const idx = context.dataIndex;
+              const activeIdx = getActiveSampleIndex();
+              return idx === activeIdx ? 3.5 : 0;
+            },
+            spanGaps: false
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { font: { size: 9 }, maxTicksLimit: 5 } },
+            y: { min: yMin, max: yMax, ticks: { font: { size: 9 }, maxTicksLimit: 4 } }
+          }
+        }
+      });
+    }
+
+    const momentumChart = createLineChart('momentum-chart', '#0891b2', -30, 30);
+    const energyChart = createLineChart('energy-chart', '#f59e0b', 0, 60);
+
+    function getBoxSizes(m1, m2) {
+      const s1 = Math.round(38 + Math.sqrt(m1) * 7);
+      const s2 = Math.round(38 + Math.sqrt(m2) * 7);
+      return { s1, s2 };
+    }
+
+    function computePostCollision(m1, m2, v1, v2, e) {
+      const v1Prime = (m1 * v1 + m2 * v2 - m2 * e * (v1 - v2)) / (m1 + m2);
+      const v2Prime = (m1 * v1 + m2 * v2 + m1 * e * (v1 - v2)) / (m1 + m2);
+      return { v1Prime, v2Prime };
+    }
+
+    // 在按下播放或調整參數時，預先估算碰撞時間與觀察總時長、固定 X 軸間距與預留 Y 軸範圍
+    function precomputeTimeline() {
+      const { s1, s2 } = getBoxSizes(state.m1, state.m2);
+      const gapPx = Math.max(10, (startX2 - s2 / 2) - (startX1 + s1 / 2));
+      const gapMeters = gapPx / pxPerMeter;
+      const relApproach = state.v1Init - state.v2Init;
+
+      let tEnd = 4.0;
+      if (relApproach > 0.05) {
+        const tHit = gapMeters / relApproach;
+        tEnd = Math.max(2.0, Math.min(10.0, Number((tHit * 2.1 + 0.6).toFixed(1))));
+      } else {
+        tEnd = 4.0;
+      }
+
+      tTotalPlanned = tEnd;
+      plannedTimes = [];
+      plannedP = [];
+      plannedEk = [];
+
+      const tHitEst = relApproach > 0.05 ? gapMeters / relApproach : Infinity;
+      const post = computePostCollision(state.m1, state.m2, state.v1Init, state.v2Init, state.e);
+
+      const pInit = state.m1 * state.v1Init + state.m2 * state.v2Init;
+      const ekInit = 0.5 * state.m1 * state.v1Init ** 2 + 0.5 * state.m2 * state.v2Init ** 2;
+      const ekPost = 0.5 * state.m1 * post.v1Prime ** 2 + 0.5 * state.m2 * post.v2Prime ** 2;
+
+      const dtSample = tTotalPlanned / numSamples;
+      let maxAbsP = Math.max(5, Math.abs(pInit));
+      let maxEk = Math.max(5, ekInit, ekPost);
+
+      for (let i = 0; i <= numSamples; i++) {
+        const ti = Number((i * dtSample).toFixed(2));
+        plannedTimes.push(ti.toFixed(2) + 's');
+
+        const hitYet = ti >= tHitEst;
+        const pVal = pInit;
+        const ekVal = hitYet ? ekPost : ekInit;
+
+        plannedP.push(Number(pVal.toFixed(2)));
+        plannedEk.push(Number(ekVal.toFixed(2)));
+
+        if (Math.abs(pVal) > maxAbsP) maxAbsP = Math.abs(pVal);
+        if (ekVal > maxEk) maxEk = ekVal;
+      }
+
+      const pBound = Number((maxAbsP * 1.25).toFixed(1));
+      momentumChart.data.labels = plannedTimes;
+      momentumChart.options.scales.y.min = -pBound;
+      momentumChart.options.scales.y.max = pBound;
+
+      energyChart.data.labels = plannedTimes;
+      energyChart.options.scales.y.min = 0;
+      energyChart.options.scales.y.max = Number((maxEk * 1.2).toFixed(1));
+
+      syncChartsToCurrentTime();
+    }
+
+    function syncChartsToCurrentTime() {
+      const activeIdx = getActiveSampleIndex();
+      momentumChart.data.datasets[0].data = plannedP.map((val, idx) => (idx <= activeIdx ? val : null));
+      energyChart.data.datasets[0].data = plannedEk.map((val, idx) => (idx <= activeIdx ? val : null));
+
+      momentumChart.update('none');
+      energyChart.update('none');
+
+      const ekNow = 0.5 * state.m1 * state.v1 ** 2 + 0.5 * state.m2 * state.v2 ** 2;
+      document.getElementById('chart-t-label').innerText = `t = ${state.t.toFixed(2)}s / ${tTotalPlanned.toFixed(2)}s`;
+      document.getElementById('chart-ek-label').innerText = `Ek = ${ekNow.toFixed(2)} J`;
+    }
+
+    function syncInputsToState(resetPositions = true) {
+      state.m1 = parseFloat(m1Input.value);
+      state.m2 = parseFloat(m2Input.value);
+      state.v1Init = parseFloat(v1Input.value);
+      state.v2Init = parseFloat(v2Input.value);
+      state.e = parseFloat(eInput.value);
+
+      m1Val.textContent = state.m1.toFixed(1);
+      m2Val.textContent = state.m2.toFixed(1);
+      v1Val.textContent = state.v1Init.toFixed(1);
+      v2Val.textContent = state.v2Init.toFixed(1);
+      eVal.textContent = state.e.toFixed(2);
+      valType.textContent = getCollisionTypeLabel(state.e);
+
+      if (resetPositions) {
+        state.x1 = startX1;
+        state.x2 = startX2;
+        state.v1 = state.v1Init;
+        state.v2 = state.v2Init;
+        state.t = 0;
+        state.collided = false;
+        state.running = false;
+        state.lastFrameTime = null;
+        statusText.textContent = '狀態：已更新參數（按下「播放」開始）';
+      }
+
+      precomputeTimeline();
+      updateReadouts();
+      drawScene();
+      syncChartsToCurrentTime();
+    }
+
+    function updateReadouts() {
+      const totalP = state.m1 * state.v1 + state.m2 * state.v2;
+      const totalEk = 0.5 * state.m1 * state.v1 * state.v1 + 0.5 * state.m2 * state.v2 * state.v2;
+
+      valT.textContent = `${state.t.toFixed(2)} s`;
+      valP.textContent = `${totalP.toFixed(2)} kg·m/s`;
+      valEk.textContent = `${totalEk.toFixed(2)} J`;
+    }
+
+    function drawVelocityArrow(cx, cy, v, color, label) {
+      if (Math.abs(v) < 0.05) return;
+      const len = Math.max(-90, Math.min(90, v * 15));
+      const endX = cx + len;
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2.2;
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(endX, cy);
+      ctx.stroke();
+
+      const dir = len >= 0 ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(endX, cy);
+      ctx.lineTo(endX - dir * 7, cy - 4.5);
+      ctx.lineTo(endX - dir * 7, cy + 4.5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${label}: ${v.toFixed(1)} m/s`, (cx + endX) / 2, cy - 8);
+      ctx.restore();
+    }
+
+    function drawScene() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const trackY = 128;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(24, trackY);
+      ctx.lineTo(canvas.width - 24, trackY);
+      ctx.stroke();
+
+      const { s1, s2 } = getBoxSizes(state.m1, state.m2);
+      const top1 = trackY - s1;
+      const top2 = trackY - s2;
+
+      ctx.fillStyle = '#0891b2';
+      ctx.fillRect(state.x1 - s1 / 2, top1, s1, s1);
+      ctx.strokeStyle = '#164e63';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(state.x1 - s1 / 2, top1, s1, s1);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`m₁=${state.m1.toFixed(1)}`, state.x1, top1 + s1 / 2 + 4);
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(state.x2 - s2 / 2, top2, s2, s2);
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(state.x2 - s2 / 2, top2, s2, s2);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`m₂=${state.m2.toFixed(1)}`, state.x2, top2 + s2 / 2 + 4);
+
+      drawVelocityArrow(state.x1, top1 - 14, state.v1, '#0284c7', 'v₁');
+      drawVelocityArrow(state.x2, top2 - 28, state.v2, '#d97706', 'v₂');
+    }
+
+    function stepAnimation(now) {
+      if (!state.running) return;
+
+      if (state.lastFrameTime === null) {
+        state.lastFrameTime = now;
+      }
+      const dt = Math.min(0.05, (now - state.lastFrameTime) / 1000);
+      state.lastFrameTime = now;
+      state.t += dt;
+
+      state.x1 += state.v1 * pxPerMeter * dt;
+      state.x2 += state.v2 * pxPerMeter * dt;
+
+      const { s1, s2 } = getBoxSizes(state.m1, state.m2);
+      const rightEdge1 = state.x1 + s1 / 2;
+      const leftEdge2 = state.x2 - s2 / 2;
+
+      if (!state.collided && rightEdge1 >= leftEdge2 && state.v1 > state.v2) {
+        const overlap = rightEdge1 - leftEdge2;
+        state.x1 -= overlap / 2;
+        state.x2 += overlap / 2;
+
+        const { v1Prime, v2Prime } = computePostCollision(
+          state.m1, state.m2, state.v1, state.v2, state.e
+        );
+        state.v1 = v1Prime;
+        state.v2 = v2Prime;
+        state.collided = true;
+        statusText.textContent = `狀態：已發生碰撞！碰後 v₁' = ${state.v1.toFixed(2)} m/s，v₂' = ${state.v2.toFixed(2)} m/s`;
+      }
+
+      if (state.t >= tTotalPlanned) {
+        state.t = tTotalPlanned;
+        state.running = false;
+        state.lastFrameTime = null;
+        statusText.textContent = '狀態：已完成預估時間軸觀察（可按「重置」或調整參數重來）';
+      }
+
+      updateReadouts();
+      drawScene();
+      syncChartsToCurrentTime();
+
+      if (state.running) {
+        requestAnimationFrame(stepAnimation);
+      }
+    }
+
+    function notifyHeight() {
+      if (!window.parent || window.parent === window) return;
+      const root = document.getElementById('sim-root') || document.body;
+      const h = Math.ceil(root.getBoundingClientRect().height) + 28;
+      if (h > 0 && Math.abs(h - state.lastSentHeight) > 4) {
+        state.lastSentHeight = h;
+        window.parent.postMessage({ type: 'iframe-height', height: h }, '*');
+      }
+    }
+
+    btnPlay.addEventListener('click', () => {
+      if (state.running) return;
+      precomputeTimeline();
+      if (state.t >= tTotalPlanned) {
+        syncInputsToState(true);
+      }
+      state.running = true;
+      state.lastFrameTime = null;
+      if (!state.collided) {
+        statusText.textContent = '狀態：運動中（觀察總動量是否守恆）';
+      }
+      requestAnimationFrame(stepAnimation);
+    });
+
+    btnPause.addEventListener('click', () => {
+      state.running = false;
+      state.lastFrameTime = null;
+      statusText.textContent = '狀態：已暫停';
+      drawScene();
+      syncChartsToCurrentTime();
+    });
+
+    btnReset.addEventListener('click', () => {
+      syncInputsToState(true);
+      notifyHeight();
+    });
+
+    [m1Input, m2Input, v1Input, v2Input, eInput].forEach((input) => {
+      input.addEventListener('input', () => syncInputsToState(true));
+    });
+
+    window.addEventListener('load', () => {
+      notifyHeight();
+      setTimeout(notifyHeight, 250);
+    });
+    window.addEventListener('resize', notifyHeight);
+
+    syncInputsToState(true);
+  </script>
+</body>
+</html>

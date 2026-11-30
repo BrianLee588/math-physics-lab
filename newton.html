@@ -2,92 +2,241 @@
 <html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>牛頓第二運動定律 | 力如何改變物體的運動？</title>
-    <!-- 引入 Tailwind CSS 讓排版漂亮 -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- 引入 Chart.js 來畫即時的位置與速度圖表 -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body class="bg-gray-100 font-sans p-6">
+<body class="bg-white text-gray-800 font-sans antialiased p-4">
 
-    <div class="max-w-4xl mx-auto bg-white p-6 rounded-xl shadow-lg">
-        <!-- 標題 -->
-        <h1 class="text-2xl font-bold text-center text-gray-800 mb-2">牛頓第二運動定律 | 力如何改變物體的運動？</h1>
-        <p class="text-center text-gray-600 text-sm mb-4">水平面上的方塊（本模型忽略摩擦力）</p>
+    <div id="sim-root" class="space-y-3.5">
+        <!-- 內層上方大標題（置中、放大、加粗） -->
+        <div class="text-center border-b border-gray-200 pb-3">
+            <h1 class="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">牛頓第二運動定律 | 力如何改變物體的運動？</h1>
+            <p class="text-xs sm:text-sm text-gray-500 mt-1">水平面上的方塊（本模型忽略摩擦力）</p>
+        </div>
 
-        <!-- 模擬畫布 (Canvas 取代 Matplotlib 視窗) -->
-        <div class="border border-gray-300 rounded-lg p-4 bg-white mb-6">
-            <div id="status-bar" class="text-sm font-semibold text-gray-700 mb-2 bg-gray-50 p-2 rounded border">
+        <!-- 模擬畫布 -->
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-3">
+            <div id="status-bar" class="text-xs font-semibold text-gray-700 mb-2 bg-white px-3 py-2 rounded-lg border border-gray-200">
                 m = <span id="val-m">10.5</span> kg | ΣF = <span id="val-f">40.0</span> N | a = <span id="val-a">3.81</span> m/s² | t = <span id="val-t">0.00</span> s | v = <span id="val-v">0.00</span> m/s | x = <span id="val-x">0.00</span> m
             </div>
-            <!-- 動畫繪製區域 -->
-            <canvas id="simCanvas" width="750" height="180" class="w-full bg-slate-50 border border-gray-200 rounded"></canvas>
+            <canvas id="simCanvas" width="760" height="175" class="w-full h-40 bg-white border border-gray-200 rounded-lg block"></canvas>
             <div class="text-right text-xs text-gray-500 mt-1">紅：合力 ｜ 綠：加速度 ｜ 藍：速度</div>
         </div>
 
-        <!-- 圖表區域 (位置-時間圖 & 速度-時間圖) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-            <div class="bg-white p-3 border rounded-lg">
-                <h3 class="text-sm font-bold text-gray-700 text-center mb-1">位置 - 時間圖</h3>
-                <canvas id="posChart" height="120"></canvas>
+        <!-- 控制按鈕（三等分滿寬方框） -->
+        <div class="flex gap-2 text-sm">
+            <button id="btn-play" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold py-2 px-3 rounded-lg transition">
+                播放
+            </button>
+            <button id="btn-pause" class="flex-1 bg-amber-500 hover:bg-amber-400 text-white font-semibold py-2 px-3 rounded-lg transition">
+                暫停
+            </button>
+            <button id="btn-reset" class="flex-1 bg-gray-700 hover:bg-gray-600 text-white font-semibold py-2 px-3 rounded-lg transition">
+                重置
+            </button>
+        </div>
+
+        <!-- 互動控制拉桿 -->
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-3.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div>
+                <div class="flex justify-between font-semibold text-gray-700 mb-1">
+                    <span>質量 m (kg)</span>
+                    <span id="slider-m-val" class="text-cyan-700 font-bold">10.5</span>
+                </div>
+                <input type="range" id="slider-m" min="1" max="50" step="0.5" value="10.5" class="w-full accent-cyan-600 cursor-pointer">
             </div>
-            <div class="bg-white p-3 border rounded-lg">
-                <h3 class="text-sm font-bold text-gray-700 text-center mb-1">速度 - 時間圖</h3>
-                <canvas id="velChart" height="120"></canvas>
+            <div>
+                <div class="flex justify-between font-semibold text-gray-700 mb-1">
+                    <span>水平外力 F (N)</span>
+                    <span id="slider-f-val" class="text-cyan-700 font-bold">40</span>
+                </div>
+                <input type="range" id="slider-f" min="-100" max="100" step="1" value="40" class="w-full accent-cyan-600 cursor-pointer">
+            </div>
+            <div>
+                <div class="flex justify-between font-semibold text-gray-700 mb-1">
+                    <span>初速度 v₀ (m/s)</span>
+                    <span id="slider-v0-val" class="text-cyan-700 font-bold">0</span>
+                </div>
+                <input type="range" id="slider-v0" min="-20" max="20" step="1" value="0" class="w-full accent-cyan-600 cursor-pointer">
             </div>
         </div>
 
-        <!-- 互動控制拉桿與按鈕 -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-gray-50 p-4 rounded-lg border">
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">質量 m (kg): <span id="slider-m-val" class="font-bold">10.5</span></label>
-                <input type="range" id="slider-m" min="1" max="50" step="0.5" value="10.5" class="w-full cursor-pointer">
+        <!-- 圖表區域：X 軸與間距預先算好，隨當下時間 t 同步對應 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bg-gray-50 border border-gray-200 rounded-xl p-2.5">
+                <div class="flex justify-between items-center text-xs font-bold text-gray-700 mb-1">
+                    <span>位置 - 時間圖</span>
+                    <span id="chart-t-label" class="font-mono text-cyan-700">t = 0.00s</span>
+                </div>
+                <div class="h-28">
+                    <canvas id="posChart"></canvas>
+                </div>
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">水平外力 F (N): <span id="slider-f-val" class="font-bold">40</span></label>
-                <input type="range" id="slider-f" min="-100" max="100" step="1" value="40" class="w-full cursor-pointer">
+            <div class="bg-gray-50 border border-gray-200 rounded-xl p-2.5">
+                <div class="flex justify-between items-center text-xs font-bold text-gray-700 mb-1">
+                    <span>速度 - 時間圖</span>
+                    <span id="chart-v-label" class="font-mono text-amber-600">v = 0.00 m/s</span>
+                </div>
+                <div class="h-28">
+                    <canvas id="velChart"></canvas>
+                </div>
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">初速度 v₀ (m/s): <span id="slider-v0-val" class="font-bold">0</span></label>
-                <input type="range" id="slider-v0" min="-20" max="20" step="1" value="0" class="w-full cursor-pointer">
-            </div>
-        </div>
-
-        <!-- 控制按鈕 -->
-        <div class="flex justify-center gap-4">
-            <button id="btn-play" class="px-5 py-2 bg-blue-600 text-white font-medium rounded-lg shadow hover:bg-blue-700 transition">播放</button>
-            <button id="btn-pause" class="px-5 py-2 bg-amber-500 text-white font-medium rounded-lg shadow hover:bg-amber-600 transition">暫停</button>
-            <button id="btn-reset" class="px-5 py-2 bg-gray-600 text-white font-medium rounded-lg shadow hover:bg-gray-700 transition">重置</button>
         </div>
     </div>
 
-    <!-- 模擬核心邏輯 JavaScript -->
     <script>
         const canvas = document.getElementById('simCanvas');
         const ctx = canvas.getContext('2d');
 
-        // 參數變數
         let m = 10.5, F = 40.0, v0 = 0.0;
         let t = 0.0, x = 0.0, v = 0.0, a = 0.0;
         let isPlaying = false;
-        let animInterval = null;
+        let lastSentHeight = 0;
 
-        let timeData = [], posData = [], velData = [];
+        // 預先算好的時間軸與理論曲線資料
+        const numSamples = 40;
+        const maxDuration = 15.0;
+        let plannedTimes = [];
+        let plannedPos = [];
+        let plannedVel = [];
+        let tTotalPlanned = 6.0;
 
-        // 初始化 Chart.js 圖表
-        const posChartCtx = document.getElementById('posChart').getContext('2d');
-        const posChart = new Chart(posChartCtx, {
-            type: 'line',
-            data: { labels: timeData, datasets: [{ label: '位置 x', data: posData, borderColor: 'blue', borderWidth: 2, pointRadius: 0 }] },
-            options: { responsive: true, scales: { x: { title: { display: true, text: '時間 (秒)' } }, y: { title: { display: true, text: '位置 (m)' } } } }
-        });
+        function createChart(canvasId, borderColor) {
+            const chartCtx = document.getElementById(canvasId).getContext('2d');
+            return new Chart(chartCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: '目前進度',
+                            data: [],
+                            borderColor: borderColor,
+                            backgroundColor: borderColor,
+                            borderWidth: 2,
+                            pointRadius: (context) => {
+                                const idx = context.dataIndex;
+                                const activeIdx = getActiveSampleIndex();
+                                return idx === activeIdx ? 3.5 : 0;
+                            },
+                            spanGaps: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: {
+                            ticks: {
+                                font: { size: 9 },
+                                maxTicksLimit: 5
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                font: { size: 9 },
+                                maxTicksLimit: 4
+                            }
+                        }
+                    }
+                }
+            });
+        }
 
-        const velChartCtx = document.getElementById('velChart').getContext('2d');
-        const velChart = new Chart(velChartCtx, {
-            type: 'line',
-            data: { labels: timeData, datasets: [{ label: '速度 v', data: velData, borderColor: 'orange', borderWidth: 2, pointRadius: 0 }] },
-            options: { responsive: true, scales: { x: { title: { display: true, text: '時間 (秒)' } }, y: { title: { display: true, text: '速度 (m/s)' } } } }
-        });
+        const posChart = createChart('posChart', '#0891b2');
+        const velChart = createChart('velChart', '#f59e0b');
+
+        // 依目前參數預先推估總時間、固定 X 軸間距與預留上下界 Y 軸範圍
+        function precomputeTimeline() {
+            a = F / m;
+            let tEnd = 6.0;
+
+            if (Math.abs(a) > 0.01) {
+                // 依畫布可視位移範圍（約 20m）或最大 15 秒估算合理觀察時長
+                const maxVisMeters = 18;
+                const disc = v0 * v0 + 2 * Math.abs(a) * maxVisMeters;
+                const tReach = (Math.sqrt(Math.max(0, disc)) - Math.abs(v0)) / Math.abs(a);
+                tEnd = Math.max(2.0, Math.min(maxDuration, Math.ceil((tReach + 0.5) * 10) / 10));
+            } else if (Math.abs(v0) > 0.01) {
+                const tReach = 18 / Math.abs(v0);
+                tEnd = Math.max(2.0, Math.min(maxDuration, Math.ceil((tReach + 0.5) * 10) / 10));
+            } else {
+                tEnd = 4.0;
+            }
+
+            tTotalPlanned = tEnd;
+            plannedTimes = [];
+            plannedPos = [];
+            plannedVel = [];
+
+            const dtSample = tTotalPlanned / numSamples;
+            let minPos = 0, maxPos = 1;
+            let minVel = 0, maxVel = 1;
+
+            for (let i = 0; i <= numSamples; i++) {
+                const ti = Number((i * dtSample).toFixed(2));
+                plannedTimes.push(ti.toFixed(2) + 's');
+
+                const xi = Number((v0 * ti + 0.5 * a * ti * ti).toFixed(2));
+                const vi = Number((v0 + a * ti).toFixed(2));
+
+                plannedPos.push(xi);
+                plannedVel.push(vi);
+
+                if (xi < minPos) minPos = xi;
+                if (xi > maxPos) maxPos = xi;
+                if (vi < minVel) minVel = vi;
+                if (vi > maxVel) maxVel = vi;
+            }
+
+            // 預留上下邊界緩衝（約 18%），避免曲線頂到邊緣
+            const posSpan = Math.max(2, maxPos - minPos);
+            const posPad = posSpan * 0.18;
+            posChart.data.labels = plannedTimes;
+            posChart.options.scales.y.min = Number((minPos - posPad).toFixed(1));
+            posChart.options.scales.y.max = Number((maxPos + posPad).toFixed(1));
+
+            const velSpan = Math.max(2, maxVel - minVel);
+            const velPad = velSpan * 0.18;
+            velChart.data.labels = plannedTimes;
+            velChart.options.scales.y.min = Number((minVel - velPad).toFixed(1));
+            velChart.options.scales.y.max = Number((maxVel + velPad).toFixed(1));
+
+            syncChartsToCurrentTime();
+        }
+
+        function getActiveSampleIndex() {
+            if (tTotalPlanned <= 0) return 0;
+            const ratio = Math.max(0, Math.min(1, t / tTotalPlanned));
+            return Math.min(numSamples, Math.round(ratio * numSamples));
+        }
+
+        function syncChartsToCurrentTime() {
+            const activeIdx = getActiveSampleIndex();
+            posChart.data.datasets[0].data = plannedPos.map((val, idx) => (idx <= activeIdx ? val : null));
+            velChart.data.datasets[0].data = plannedVel.map((val, idx) => (idx <= activeIdx ? val : null));
+
+            posChart.update('none');
+            velChart.update('none');
+
+            document.getElementById('chart-t-label').innerText = `t = ${t.toFixed(2)}s / ${tTotalPlanned.toFixed(2)}s`;
+            document.getElementById('chart-v-label').innerText = `v = ${v.toFixed(2)} m/s`;
+        }
+
+        function notifyHeight() {
+            if (!window.parent || window.parent === window) return;
+            const root = document.getElementById('sim-root') || document.body;
+            const h = Math.ceil(root.getBoundingClientRect().height) + 28;
+            if (h > 0 && Math.abs(h - lastSentHeight) > 4) {
+                lastSentHeight = h;
+                window.parent.postMessage({ type: 'iframe-height', height: h }, '*');
+            }
+        }
 
         function updatePhysicsParams() {
             m = parseFloat(document.getElementById('slider-m').value);
@@ -98,10 +247,11 @@
             document.getElementById('slider-f-val').innerText = F;
             document.getElementById('slider-v0-val').innerText = v0;
 
-            a = F / m;
+            precomputeTimeline();
             if (!isPlaying) {
                 v = v0;
                 draw();
+                syncChartsToCurrentTime();
             }
         }
 
@@ -110,54 +260,45 @@
             t = 0.0;
             x = 0.0;
             v = v0;
-            a = F / m;
-            timeData.length = 0;
-            posData.length = 0;
-            velData.length = 0;
-            posChart.update();
-            velChart.update();
+            precomputeTimeline();
             draw();
+            syncChartsToCurrentTime();
+            notifyHeight();
         }
 
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // 畫地面 (Y = 140)
-            ctx.strokeStyle = '#333';
+            ctx.strokeStyle = '#64748b';
             ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.moveTo(0, 140);
-            ctx.lineTo(canvas.width, 140);
+            ctx.moveTo(16, 136);
+            ctx.lineTo(canvas.width - 16, 136);
             ctx.stroke();
 
-            // 計算方塊在畫布上的像素位置 (底部貼在 140，高 40，所以頂部在 100)
-            let boxX = 100 + x * 30; // 放大比例
-            let boxTopY = 100;
+            let boxX = 110 + x * 28;
+            let boxTopY = 98;
 
-            // 畫方塊
-            ctx.fillStyle = '#60a5fa';
-            ctx.fillRect(boxX - 20, boxTopY, 40, 40);
-            ctx.strokeStyle = '#1e3a8a';
+            ctx.fillStyle = '#06b6d4';
+            ctx.fillRect(boxX - 19, boxTopY, 38, 38);
+            ctx.strokeStyle = '#0e7490';
             ctx.lineWidth = 2;
-            ctx.strokeRect(boxX - 20, boxTopY, 40, 40);
+            ctx.strokeRect(boxX - 19, boxTopY, 38, 38);
 
-            // 標示 m
-            ctx.fillStyle = '#000';
-            ctx.font = '14px sans-serif';
-            ctx.fillText('m', boxX - 6, boxTopY + 25);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 13px sans-serif';
+            ctx.fillText('m', boxX - 5, boxTopY + 24);
 
-            // 讓所有箭頭整齊排在方塊「正上方」，由下到上依序為：藍色速度、紅色合力、綠色加速度
             if (v !== 0) {
-                drawArrow(boxX, boxTopY - 12, boxX + v * 10, boxTopY - 12, 'blue', `v = ${v.toFixed(2)} m/s`);
+                drawArrow(boxX, boxTopY - 10, boxX + v * 9, boxTopY - 10, '#2563eb', `v = ${v.toFixed(2)} m/s`);
             }
             if (F !== 0) {
-                drawArrow(boxX, boxTopY - 28, boxX + F * 1.2, boxTopY - 28, 'red', `合力 F = ${F.toFixed(1)} N`);
+                drawArrow(boxX, boxTopY - 25, boxX + F * 1.1, boxTopY - 25, '#dc2626', `合力 F = ${F.toFixed(1)} N`);
             }
             if (a !== 0) {
-                drawArrow(boxX, boxTopY - 44, boxX + a * 12, boxTopY - 44, 'green', `a = ${a.toFixed(2)} m/s²`);
+                drawArrow(boxX, boxTopY - 40, boxX + a * 11, boxTopY - 40, '#16a34a', `a = ${a.toFixed(2)} m/s²`);
             }
 
-            // 更新上方狀態文字
             document.getElementById('val-m').innerText = m;
             document.getElementById('val-f').innerText = F;
             document.getElementById('val-a').innerText = a.toFixed(2);
@@ -174,61 +315,69 @@
             ctx.moveTo(fromX, fromY);
             ctx.lineTo(toX, toY);
             ctx.stroke();
-            
-            // 畫箭頭頭部
-            const headLength = 8;
+
+            const headLength = 7;
             const angle = Math.atan2(toY - fromY, toX - fromX);
             ctx.beginPath();
             ctx.moveTo(toX, toY);
             ctx.lineTo(toX - headLength * Math.cos(angle - Math.PI / 6), toY - headLength * Math.sin(angle - Math.PI / 6));
             ctx.lineTo(toX - headLength * Math.cos(angle + Math.PI / 6), toY - headLength * Math.sin(angle + Math.PI / 6));
-            ctx.lineTo(toX, toY);
+            ctx.closePath();
             ctx.fill();
 
-            // 文字標籤
             ctx.font = '11px sans-serif';
-            ctx.fillText(label, fromX + 5, fromY - 4);
+            ctx.fillText(label, fromX + 5, fromY - 3);
         }
 
         function step() {
             if (!isPlaying) return;
-            const dt = 0.05; // 時間步長
-            t += dt;
+            const dt = 0.05;
+            t = Number((t + dt).toFixed(2));
             v = v0 + a * t;
             x = v0 * t + 0.5 * a * t * t;
 
-            // 記錄數據到圖表 (限制長度避免過長)
-            if (timeData.length > 100) {
-                timeData.shift();
-                posData.shift();
-                velData.shift();
-            }
-            timeData.push(t.toFixed(2));
-            posData.push(x);
-            velData.push(v);
-
-            posChart.update('none');
-            velChart.update('none');
-
-            draw();
-
-            if (t > 15) { // 超過15秒自動暫停
+            if (t >= tTotalPlanned) {
+                t = tTotalPlanned;
+                v = v0 + a * t;
+                x = v0 * t + 0.5 * a * t * t;
                 isPlaying = false;
             }
+
+            draw();
+            syncChartsToCurrentTime();
         }
 
-        // 事件監聽
         document.getElementById('slider-m').addEventListener('input', updatePhysicsParams);
         document.getElementById('slider-f').addEventListener('input', updatePhysicsParams);
         document.getElementById('slider-v0').addEventListener('input', updatePhysicsParams);
 
-        document.getElementById('btn-play').addEventListener('click', () => { isPlaying = true; });
-        document.getElementById('btn-pause').addEventListener('click', () => { isPlaying = false; });
+        document.getElementById('btn-play').addEventListener('click', () => {
+            precomputeTimeline();
+            if (t >= tTotalPlanned) {
+                t = 0.0;
+                x = 0.0;
+                v = v0;
+            }
+            isPlaying = true;
+            draw();
+            syncChartsToCurrentTime();
+        });
+
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            isPlaying = false;
+            draw();
+            syncChartsToCurrentTime();
+        });
+
         document.getElementById('btn-reset').addEventListener('click', resetSimulation);
 
-        // 初始化
         updatePhysicsParams();
-        setInterval(step, 10); // 每 50ms 更新一次畫面
+        window.addEventListener('load', () => {
+            notifyHeight();
+            setTimeout(notifyHeight, 250);
+        });
+        window.addEventListener('resize', notifyHeight);
+        setInterval(step, 50);
     </script>
 </body>
 </html>

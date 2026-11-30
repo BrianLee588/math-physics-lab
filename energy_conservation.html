@@ -7,118 +7,157 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body class="bg-gray-100 font-sans p-6">
+<body class="bg-white text-gray-800 font-sans antialiased p-4">
 
-    <div class="max-w-4xl mx-auto bg-white p-6 rounded-xl shadow-lg">
-        <!-- 標題 -->
-        <h1 class="text-2xl font-bold text-center text-gray-800 mb-4">力學能守恆 | 能量去了哪裡？</h1>
+    <div id="sim-root" class="space-y-3.5">
+        <!-- 內層上方大標題（置中、放大、加粗） -->
+        <div class="text-center border-b border-gray-200 pb-3">
+            <h1 class="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">力學能守恆 | 能量去了哪裡？</h1>
+            <p class="text-xs sm:text-sm text-gray-500 mt-1">碗形軌道上的質點運動與能量轉換（動能 KE、位能 PE、摩擦生熱 Q）</p>
+        </div>
 
         <!-- 兩個分頁標籤 -->
-        <div class="flex gap-2 mb-5 border-b border-gray-200 pb-3">
+        <div class="flex gap-2">
             <button id="tab-smooth" type="button"
-                class="flex-1 py-2.5 px-4 rounded-lg text-sm font-bold transition bg-blue-600 text-white shadow">
+                class="flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition bg-cyan-600 text-white">
                 標籤 1：力學能守恆（無摩擦 μ = 0）
             </button>
             <button id="tab-friction" type="button"
-                class="flex-1 py-2.5 px-4 rounded-lg text-sm font-bold transition bg-gray-100 text-gray-700 hover:bg-gray-200">
+                class="flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200">
                 標籤 2：摩擦生熱與耗散（有摩擦 μ &gt; 0）
             </button>
         </div>
 
-        <!-- 模擬畫布 -->
-        <div class="border border-gray-300 rounded-lg p-4 bg-white mb-6">
-            <div id="status-bar" class="text-sm font-semibold text-gray-700 mb-2 bg-gray-50 p-2 rounded border">
-                m = <span id="val-m">2.0</span> kg | g = <span id="val-g">9.8</span> m/s² | μ = <span id="val-mu">0.00</span> | t = <span id="val-t">0.00</span> s | h = <span id="val-h">3.00</span> m | v = <span id="val-v">0.00</span> m/s
+        <!-- 模擬畫布與能量條 -->
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-2.5">
+            <div id="status-bar" class="text-xs font-semibold text-gray-700 bg-white px-3 py-2 rounded-lg border border-gray-200 flex flex-wrap gap-x-2 gap-y-1">
+                <span>m = <span id="val-m">2.0</span> kg</span> |
+                <span>g = <span id="val-g">9.8</span> m/s²</span> |
+                <span>μ = <span id="val-mu">0.00</span></span> |
+                <span>t = <span id="val-t">0.00</span> s</span> |
+                <span>h = <span id="val-h">3.00</span> m</span> |
+                <span>v = <span id="val-v">0.00</span> m/s</span>
             </div>
-            <canvas id="simCanvas" width="750" height="260" class="w-full bg-slate-50 border border-gray-200 rounded"></canvas>
-            <div class="text-right text-xs text-gray-500 mt-1">藍箭頭：速度 ｜ 灰虛線：位能零點（軌道最低點） ｜ 藍虛線：起始高度</div>
 
-            <!-- 能量長條：總長度固定 = 起始的總能量 E₀ -->
-            <div class="mt-3">
-                <div class="text-xs font-semibold text-gray-700 mb-1">能量分配（整條長度 = 起始總能量 E₀ = <span id="e-total">58.8</span> J）</div>
-                <div class="flex h-6 rounded overflow-hidden border border-gray-300 bg-gray-100">
-                    <div id="bar-ke" class="bg-orange-400" style="width:0%"></div>
-                    <div id="bar-pe" class="bg-blue-500" style="width:100%"></div>
-                    <div id="bar-q" class="bg-red-400" style="width:0%"></div>
+            <canvas id="simCanvas" width="760" height="230" class="w-full h-52 sm:h-56 bg-white border border-gray-200 rounded-lg block"></canvas>
+            <div class="text-right text-xs text-gray-500">藍箭頭：速度 ｜ 灰虛線：位能零點（軌道最低點） ｜ 藍虛線：起始高度</div>
+
+            <!-- 能量長條：總長度固定 = 起始總能量 E₀ -->
+            <div class="bg-white border border-gray-200 rounded-lg p-2.5">
+                <div class="text-xs font-semibold text-gray-700 mb-1.5">
+                    能量分配（整條長度 = 起始總能量 E₀ = <span id="e-total">58.8</span> J）
                 </div>
-                <div class="flex flex-wrap justify-between gap-x-4 text-xs text-gray-600 mt-1">
-                    <span><span class="inline-block w-3 h-3 bg-orange-400 align-middle"></span> 動能 KE = <b id="e-ke">0.0</b> J</span>
-                    <span><span class="inline-block w-3 h-3 bg-blue-500 align-middle"></span> 位能 PE = <b id="e-pe">58.8</b> J</span>
-                    <span><span class="inline-block w-3 h-3 bg-red-400 align-middle"></span> 摩擦生熱 Q = <b id="e-q">0.0</b> J</span>
+                <div class="flex h-5 rounded overflow-hidden border border-gray-300 bg-gray-100">
+                    <div id="bar-ke" class="bg-amber-400 transition-all duration-75" style="width:0%"></div>
+                    <div id="bar-pe" class="bg-cyan-500 transition-all duration-75" style="width:100%"></div>
+                    <div id="bar-q" class="bg-rose-500 transition-all duration-75" style="width:0%"></div>
+                </div>
+                <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-gray-600 mt-1.5">
+                    <span><span class="inline-block w-2.5 h-2.5 bg-amber-400 rounded-xs align-middle mr-1"></span>動能 KE = <b id="e-ke">0.0</b> J</span>
+                    <span><span class="inline-block w-2.5 h-2.5 bg-cyan-500 rounded-xs align-middle mr-1"></span>位能 PE = <b id="e-pe">58.8</b> J</span>
+                    <span><span class="inline-block w-2.5 h-2.5 bg-rose-500 rounded-xs align-middle mr-1"></span>摩擦生熱 Q = <b id="e-q">0.0</b> J</span>
                     <span>力學能 KE + PE = <b id="e-mech">58.8</b> J</span>
                 </div>
             </div>
         </div>
 
-        <!-- 圖表區域 -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-            <div class="bg-white p-3 border rounded-lg">
-                <h3 class="text-sm font-bold text-gray-700 text-center mb-1">能量 - 時間圖</h3>
-                <canvas id="engChart" height="120"></canvas>
+        <!-- 控制按鈕（三等分滿寬方框） -->
+        <div class="flex gap-2 text-sm">
+            <button id="btn-play" type="button" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold py-2 px-3 rounded-lg transition">
+                播放
+            </button>
+            <button id="btn-pause" type="button" class="flex-1 bg-amber-500 hover:bg-amber-400 text-white font-semibold py-2 px-3 rounded-lg transition">
+                暫停
+            </button>
+            <button id="btn-reset" type="button" class="flex-1 bg-gray-700 hover:bg-gray-600 text-white font-semibold py-2 px-3 rounded-lg transition">
+                重置
+            </button>
+        </div>
+
+        <!-- 互動控制拉桿與天體／速度選擇 -->
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <div class="flex justify-between font-semibold text-gray-700 mb-1">
+                        <span>質量 m (kg)</span>
+                        <span id="slider-m-val" class="text-cyan-700 font-bold">2.0</span>
+                    </div>
+                    <input type="range" id="slider-m" min="0.5" max="5" step="0.5" value="2" class="w-full accent-cyan-600 cursor-pointer">
+                </div>
+                <div>
+                    <div class="flex justify-between font-semibold text-gray-700 mb-1">
+                        <span>起始高度 h₀ (m)</span>
+                        <span id="slider-h0-val" class="text-cyan-700 font-bold">3.0</span>
+                    </div>
+                    <input type="range" id="slider-h0" min="0.5" max="4" step="0.1" value="3" class="w-full accent-cyan-600 cursor-pointer">
+                </div>
+                <div id="mu-control">
+                    <div class="flex justify-between font-semibold text-gray-700 mb-1">
+                        <span>摩擦係數 μ</span>
+                        <span id="slider-mu-val" class="text-cyan-700 font-bold">0.08</span>
+                    </div>
+                    <input type="range" id="slider-mu" min="0.01" max="0.3" step="0.01" value="0.08" class="w-full accent-cyan-600 cursor-pointer">
+                </div>
             </div>
-            <div class="bg-white p-3 border rounded-lg">
-                <h3 class="text-sm font-bold text-gray-700 text-center mb-1">速度 - 時間圖</h3>
-                <canvas id="velChart" height="120"></canvas>
+
+            <div class="flex flex-wrap items-center gap-4 pt-1 border-t border-gray-200">
+                <label class="font-semibold text-gray-700">天體
+                    <select id="gsel" class="ml-1.5 border border-gray-300 rounded-lg px-2.5 py-1 bg-white text-gray-800 font-medium">
+                        <option value="9.8">地球 9.8</option>
+                        <option value="1.6">月球 1.6</option>
+                        <option value="3.7">火星 3.7</option>
+                        <option value="24.8">木星 24.8</option>
+                    </select>
+                </label>
+                <label class="font-semibold text-gray-700">播放速度
+                    <select id="speed" class="ml-1.5 border border-gray-300 rounded-lg px-2.5 py-1 bg-white text-gray-800 font-medium">
+                        <option value="1">1×</option>
+                        <option value="0.5">0.5×</option>
+                        <option value="0.25">0.25×</option>
+                    </select>
+                </label>
             </div>
         </div>
 
-        <!-- 互動控制拉桿 -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-gray-50 p-4 rounded-lg border">
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">質量 m (kg): <span id="slider-m-val" class="font-bold">2.0</span></label>
-                <input type="range" id="slider-m" min="0.5" max="5" step="0.5" value="2" class="w-full cursor-pointer">
+        <!-- 圖表區域：X 軸與間距預先算好，隨當下時間 t 同步對應 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bg-gray-50 border border-gray-200 rounded-xl p-2.5">
+                <div class="flex justify-between items-center text-xs font-bold text-gray-700 mb-1">
+                    <span>能量 - 時間圖</span>
+                    <span id="chart-t-label" class="font-mono text-cyan-700">t = 0.00s</span>
+                </div>
+                <div class="h-24">
+                    <canvas id="engChart"></canvas>
+                </div>
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">起始高度 h₀ (m): <span id="slider-h0-val" class="font-bold">3.0</span></label>
-                <input type="range" id="slider-h0" min="0.5" max="4" step="0.1" value="3" class="w-full cursor-pointer">
+            <div class="bg-gray-50 border border-gray-200 rounded-xl p-2.5">
+                <div class="flex justify-between items-center text-xs font-bold text-gray-700 mb-1">
+                    <span>速度 - 時間圖</span>
+                    <span id="chart-v-label" class="font-mono text-amber-600">v = 0.00 m/s</span>
+                </div>
+                <div class="h-24">
+                    <canvas id="velChart"></canvas>
+                </div>
             </div>
-            <div id="mu-control">
-                <label class="block text-sm font-medium text-gray-700 mb-1">摩擦係數 μ: <span id="slider-mu-val" class="font-bold">0.00</span></label>
-                <input type="range" id="slider-mu" min="0.01" max="0.3" step="0.01" value="0.08" class="w-full cursor-pointer">
-            </div>
-        </div>
-
-        <!-- 控制按鈕 -->
-        <div class="flex flex-wrap justify-center items-center gap-4 mb-6">
-            <button id="btn-play" type="button" class="px-5 py-2 bg-blue-600 text-white font-medium rounded-lg shadow hover:bg-blue-700 transition">播放</button>
-            <button id="btn-pause" type="button" class="px-5 py-2 bg-amber-500 text-white font-medium rounded-lg shadow hover:bg-amber-600 transition">暫停</button>
-            <button id="btn-reset" type="button" class="px-5 py-2 bg-gray-600 text-white font-medium rounded-lg shadow hover:bg-gray-700 transition">重置</button>
-            <label class="text-sm text-gray-700">天體
-                <select id="gsel" class="ml-1 border border-gray-300 rounded px-2 py-1 bg-white">
-                    <option value="9.8">地球 9.8</option>
-                    <option value="1.6">月球 1.6</option>
-                    <option value="3.7">火星 3.7</option>
-                    <option value="24.8">木星 24.8</option>
-                </select>
-            </label>
-            <label class="text-sm text-gray-700">播放速度
-                <select id="speed" class="ml-1 border border-gray-300 rounded px-2 py-1 bg-white">
-                    <option value="1">1×</option>
-                    <option value="0.5">0.5×</option>
-                    <option value="0.25">0.25×</option>
-                </select>
-            </label>
         </div>
 
         <!-- 觀察重點（隨標籤切換） -->
-        <div id="notes-smooth" class="bg-gray-50 border rounded-lg p-4 text-sm text-gray-700 leading-relaxed">
-            <p class="font-bold mb-1">標籤 1 觀察重點（光滑軌道，μ = 0）</p>
-            <ul class="list-disc pl-5 space-y-1">
-                <li>只有重力做功時，動能 KE = ½mv² 與位能 PE = mgh 互相轉換，力學能 E = KE + PE 維持定值（灰虛線）。</li>
+        <div id="notes-smooth" class="bg-gray-50 border border-gray-200 rounded-xl p-3.5 text-xs text-gray-700 leading-relaxed">
+            <p class="font-bold text-gray-800 mb-1">標籤 1 觀察重點（光滑軌道，μ = 0）</p>
+            <ul class="list-disc pl-5 space-y-1 text-gray-600">
+                <li>只有重力做功時，動能 KE = ½mv² 與位能 PE = mgh 互相轉換，力學能 E = KE + PE 維持定值。</li>
                 <li>球每次都會回到藍色虛線的起始高度 h₀，速度滿足 v = √(2g(h₀ − h))。</li>
                 <li>改變質量 m 只會讓能量的數值變大，球的位置與速度運動軌跡不會改變。</li>
             </ul>
-            <p class="text-xs text-gray-500 mt-2">模型假設：球為質點，始終貼著軌道運動，忽略空氣阻力與摩擦。</p>
         </div>
 
-        <div id="notes-friction" class="hidden bg-red-50/60 border border-red-200 rounded-lg p-4 text-sm text-gray-700 leading-relaxed">
-            <p class="font-bold mb-1 text-red-900">標籤 2 觀察重點（粗糙軌道，μ &gt; 0）</p>
-            <ul class="list-disc pl-5 space-y-1">
-                <li>加入摩擦後，摩擦力做負功，力學能 KE + PE 會逐漸減少，球來回擺動的高度越來越低，最終可能停在軌道上。</li>
-                <li>減少的力學能會轉化為摩擦生熱 Q（紅色），但總能量 KE + PE + Q 仍然等於起始總能量 E₀。</li>
-                <li>拉高摩擦係數 μ，觀察能量衰減與停下來的速度是否更快。</li>
+        <div id="notes-friction" class="hidden bg-rose-50/70 border border-rose-200 rounded-xl p-3.5 text-xs text-gray-700 leading-relaxed">
+            <p class="font-bold text-rose-900 mb-1">標籤 2 觀察重點（粗糙軌道，μ &gt; 0）</p>
+            <ul class="list-disc pl-5 space-y-1 text-gray-700">
+                <li>加入摩擦後，摩擦力做負功，力學能 KE + PE 逐漸減少並轉化為摩擦生熱 Q，但總能量 KE + PE + Q = E₀。</li>
+                <li>每次實驗固定滑動 20.00 秒後停止，可完整觀察摩擦力耗散力學能並轉為熱能 Q 的歷程。</li>
+                <li>拉高摩擦係數 μ，觀察在 20 秒內機械能衰減與轉化為 Q 的速度是否更快。</li>
             </ul>
-            <p class="text-xs text-gray-500 mt-2">模型假設：球為質點，始終貼著軌道運動，忽略空氣阻力。</p>
         </div>
     </div>
 
@@ -126,118 +165,192 @@
         const canvas = document.getElementById('simCanvas');
         const ctx = canvas.getContext('2d');
 
-        // 軌道：碗形拋物線 y = A (x − XC)²，x 範圍 0 ~ 12 m
         const A = 0.12, XC = 6, XMAX = 12;
         const trackY = x => A * (x - XC) * (x - XC);
         const trackDY = x => 2 * A * (x - XC);
         const trackDDY = 2 * A;
+        const RUN_DURATION_SEC = 20.0;
 
-        // 參數變數：mode = 'smooth'（標籤 1）或 'friction'（標籤 2）
         let mode = 'smooth';
         let m = 2.0, h0 = 3.0, mu = 0.0, lastFrictionMu = 0.08, g = 9.8, speed = 1;
-        let t = 0.0, x = 0.0, v = 0.0, pausedByLoss = false;
+        let t = 0.0, x = 0.0, v = 0.0;
         let E0 = m * g * h0;
-        let isPlaying = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-        let lastTs = null, lastSample = 0;
+        let isPlaying = false;
+        let lastTs = null;
+        let lastSentHeight = 0;
 
-        let timeData = [], keData = [], peData = [], mechData = [], qData = [], velData = [];
+        const numSamples = 60;
+        let plannedTimes = [];
+        let plannedKe = [];
+        let plannedPe = [];
+        let plannedMech = [];
+        let plannedQ = [];
+        let plannedVel = [];
+        let tTotalPlanned = RUN_DURATION_SEC;
 
-        function makeChart(id, datasets, yTitle) {
+        function getActiveSampleIndex() {
+            if (tTotalPlanned <= 0) return 0;
+            const ratio = Math.max(0, Math.min(1, t / tTotalPlanned));
+            return Math.min(numSamples, Math.round(ratio * numSamples));
+        }
+
+        function makeChart(id, datasets, yMin, yMax) {
             return new Chart(document.getElementById(id).getContext('2d'), {
                 type: 'line',
-                data: { labels: timeData, datasets: datasets },
+                data: { labels: [], datasets: datasets },
                 options: {
                     responsive: true,
+                    maintainAspectRatio: false,
                     animation: false,
-                    plugins: { legend: { display: datasets.length > 1 } },
+                    plugins: { legend: { display: false } },
                     scales: {
-                        x: { title: { display: true, text: '時間 (秒)' }, ticks: { maxTicksLimit: 8 } },
-                        y: { title: { display: true, text: yTitle } }
+                        x: { ticks: { font: { size: 9 }, maxTicksLimit: 5 } },
+                        y: { min: yMin, suggestedMax: yMax, ticks: { font: { size: 9 }, maxTicksLimit: 4 } }
                     }
                 }
             });
         }
-        function ds(label, data, color, dash) {
-            return { label: label, data: data, borderColor: color, borderWidth: 2, pointRadius: 0, borderDash: dash || [] };
+
+        function ds(data, color, dash) {
+            return {
+                data: data,
+                borderColor: color,
+                backgroundColor: color,
+                borderWidth: 1.8,
+                borderDash: dash || [],
+                pointRadius: (context) => {
+                    const idx = context.dataIndex;
+                    const activeIdx = getActiveSampleIndex();
+                    return idx === activeIdx ? 3 : 0;
+                },
+                spanGaps: false
+            };
         }
 
         const engChart = makeChart('engChart', [
-            ds('動能 KE', keData, 'orange'),
-            ds('位能 PE', peData, 'blue'),
-            ds('力學能 KE+PE', mechData, 'gray', [6, 4]),
-            ds('摩擦生熱 Q', qData, 'red')
-        ], '能量 (J)');
-        const velChart = makeChart('velChart', [ds('速度 v', velData, 'purple')], '速度 (m/s)');
-        const charts = [engChart, velChart];
+            ds([], '#f59e0b'),
+            ds([], '#0891b2'),
+            ds([], '#64748b', [4, 3]),
+            ds([], '#e11d48')
+        ], 0, 100);
 
-        function deriv(px, pv) {
-            const yp = trackDY(px), c = 1 / Math.sqrt(1 + yp * yp);
-            const sinT = yp * c, cosT = c, kappa = trackDDY * c * c * c;
-            const N = Math.max(0, g * cosT + pv * pv * kappa);
-            let acc = -g * sinT;
-            if (Math.abs(pv) > 1e-4) acc -= Math.sign(pv) * mu * N;
+        const velChart = makeChart('velChart', [
+            ds([], '#7e22ce')
+        ], -10, 10);
+
+        function derivAt(px, pv, pMu, pG) {
+            const yp = trackDY(px);
+            const c = 1 / Math.sqrt(1 + yp * yp);
+            const sinT = yp * c;
+            const cosT = c;
+            const kappa = trackDDY * c * c * c;
+            const N = Math.max(0, pG * cosT + pv * pv * kappa);
+            let acc = -pG * sinT;
+            if (Math.abs(pv) > 1e-5) {
+                acc -= Math.sign(pv) * pMu * N;
+            }
             return [pv * cosT, acc];
         }
 
-        function rk4(h) {
-            const k1 = deriv(x, v);
-            const k2 = deriv(x + h / 2 * k1[0], v + h / 2 * k1[1]);
-            const k3 = deriv(x + h / 2 * k2[0], v + h / 2 * k2[1]);
-            const k4 = deriv(x + h * k3[0], v + h * k3[1]);
-            x += h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
-            v += h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
-        }
+        function stepState(px, pv, pMu, pG, dt) {
+            const steps = Math.max(1, Math.ceil(dt / 0.001));
+            const h = dt / steps;
+            let cx = px;
+            let cv = pv;
 
-        function energies() {
-            const rawKe = 0.5 * m * v * v;
-            const pe = m * g * trackY(x);
-            const rawLost = E0 - (rawKe + pe);
-            if (E0 > 0 && rawLost >= E0) {
-                return { ke: 0, pe: Math.max(0, Math.min(E0, pe)), mech: 0, q: E0, lost100: true };
+            for (let i = 0; i < steps; i++) {
+                const f1 = derivAt(cx, cv, pMu, pG);
+                const f2 = derivAt(cx + 0.5 * h * f1[0], cv + 0.5 * h * f1[1], pMu, pG);
+                const f3 = derivAt(cx + 0.5 * h * f2[0], cv + 0.5 * h * f2[1], pMu, pG);
+                const f4 = derivAt(cx + h * f3[0], cv + h * f3[1], pMu, pG);
+
+                cx += (h / 6) * (f1[0] + 2 * f2[0] + 2 * f3[0] + f4[0]);
+                cv += (h / 6) * (f1[1] + 2 * f2[1] + 2 * f3[1] + f4[1]);
+                cx = Math.max(0, Math.min(XMAX, cx));
             }
-            const q = Math.max(0, Math.min(E0, rawLost));
-            const ke = Math.max(0, rawKe);
-            return { ke: ke, pe: pe, mech: ke + pe, q: q, lost100: false };
+
+            return { x: cx, v: cv };
         }
 
-        function triggerFullLossPause() {
-            v = 0;
-            pausedByLoss = true;
-            isPlaying = false;
-            lastTs = null;
-            pushSample();
-            draw();
-        }
+        function precomputeTimeline() {
+            tTotalPlanned = RUN_DURATION_SEC;
+            plannedTimes = [];
+            plannedKe = [];
+            plannedPe = [];
+            plannedMech = [];
+            plannedQ = [];
+            plannedVel = [];
 
-        function stepPhysics(dt) {
-            if (pausedByLoss) return;
-            const n = Math.max(1, Math.ceil(dt / 0.002)), h = dt / n;
-            for (let i = 0; i < n; i++) {
-                rk4(h);
-                if (energies().lost100) {
-                    triggerFullLossPause();
-                    break;
+            let simX = XC - Math.sqrt(h0 / A);
+            let simV = 0.0;
+            let simT = 0.0;
+            const dtSample = tTotalPlanned / numSamples;
+
+            let maxE = Math.max(10, E0);
+            let maxAbsV = Math.max(2, Math.sqrt(2 * g * h0));
+
+            for (let i = 0; i <= numSamples; i++) {
+                const targetT = i * dtSample;
+                if (i > 0) {
+                    const stepDt = targetT - simT;
+                    const res = stepState(simX, simV, mu, g, stepDt);
+                    simX = res.x;
+                    simV = res.v;
+                    simT = targetT;
                 }
+
+                const keVal = 0.5 * m * simV * simV;
+                const peVal = m * g * trackY(simX);
+                const mechVal = keVal + peVal;
+                const qVal = mu > 0 ? Math.max(0, Math.min(E0, E0 - mechVal)) : 0;
+
+                plannedTimes.push(targetT.toFixed(2) + 's');
+                plannedKe.push(Number(keVal.toFixed(2)));
+                plannedPe.push(Number(peVal.toFixed(2)));
+                plannedMech.push(Number(mechVal.toFixed(2)));
+                plannedQ.push(Number(qVal.toFixed(2)));
+                plannedVel.push(Number(simV.toFixed(2)));
+
+                if (Math.abs(simV) > maxAbsV) maxAbsV = Math.abs(simV);
             }
+
+            engChart.data.labels = plannedTimes;
+            engChart.options.scales.y.min = 0;
+            engChart.options.scales.y.max = Number((maxE * 1.15).toFixed(1));
+
+            const vPad = Number((maxAbsV * 1.2).toFixed(1));
+            velChart.data.labels = plannedTimes;
+            velChart.options.scales.y.min = -vPad;
+            velChart.options.scales.y.max = vPad;
+
+            syncChartsToCurrentTime();
         }
 
-        function pushSample() {
-            if (timeData.length > 200) {
-                [timeData, keData, peData, mechData, qData, velData].forEach(arr => arr.shift());
+        function getCurrentEnergies() {
+            const ke = 0.5 * m * v * v;
+            const pe = m * g * trackY(x);
+            if (mu <= 0) {
+                return { ke, pe, mech: ke + pe, q: 0 };
             }
-            const e = energies();
-            timeData.push(t.toFixed(2));
-            keData.push(e.ke);
-            peData.push(e.pe);
-            mechData.push(e.mech);
-            qData.push(e.q);
-            velData.push(v);
-            charts.forEach(c => c.update('none'));
+            const q = Math.max(0, Math.min(E0, E0 - (ke + pe)));
+            return { ke, pe, mech: Math.max(0, E0 - q), q };
         }
 
-        function clearData() {
-            [timeData, keData, peData, mechData, qData, velData].forEach(arr => { arr.length = 0; });
-            lastSample = 0;
+        function syncChartsToCurrentTime() {
+            const activeIdx = getActiveSampleIndex();
+            const mask = (arr) => arr.map((val, idx) => (idx <= activeIdx ? val : null));
+
+            engChart.data.datasets[0].data = mask(plannedKe);
+            engChart.data.datasets[1].data = mask(plannedPe);
+            engChart.data.datasets[2].data = mask(plannedMech);
+            engChart.data.datasets[3].data = mask(plannedQ);
+            engChart.update('none');
+
+            velChart.data.datasets[0].data = mask(plannedVel);
+            velChart.update('none');
+
+            document.getElementById('chart-t-label').innerText = `t = ${t.toFixed(2)}s / ${tTotalPlanned.toFixed(2)}s`;
+            document.getElementById('chart-v-label').innerText = `v = ${v.toFixed(2)} m/s`;
         }
 
         function syncTabUI() {
@@ -246,11 +359,11 @@
             const tabFriction = document.getElementById('tab-friction');
 
             tabSmooth.className = isSmooth
-                ? 'flex-1 py-2.5 px-4 rounded-lg text-sm font-bold transition bg-blue-600 text-white shadow'
-                : 'flex-1 py-2.5 px-4 rounded-lg text-sm font-bold transition bg-gray-100 text-gray-700 hover:bg-gray-200';
+                ? 'flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition bg-cyan-600 text-white'
+                : 'flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200';
             tabFriction.className = !isSmooth
-                ? 'flex-1 py-2.5 px-4 rounded-lg text-sm font-bold transition bg-red-600 text-white shadow'
-                : 'flex-1 py-2.5 px-4 rounded-lg text-sm font-bold transition bg-gray-100 text-gray-700 hover:bg-gray-200';
+                ? 'flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition bg-rose-600 text-white'
+                : 'flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200';
 
             document.getElementById('mu-control').classList.toggle('hidden', isSmooth);
             document.getElementById('notes-smooth').classList.toggle('hidden', !isSmooth);
@@ -270,38 +383,37 @@
             }
             syncTabUI();
             updatePhysicsParams();
+            notifyHeight();
         }
 
         function updatePhysicsParams() {
             m = parseFloat(document.getElementById('slider-m').value);
             h0 = parseFloat(document.getElementById('slider-h0').value);
             g = parseFloat(document.getElementById('gsel').value);
-            if (mode === 'smooth') {
-                mu = 0.0;
-            } else {
-                mu = parseFloat(document.getElementById('slider-mu').value);
-                lastFrictionMu = mu;
-            }
+            mu = mode === 'smooth' ? 0.0 : parseFloat(document.getElementById('slider-mu').value);
+            if (mode === 'friction') lastFrictionMu = mu;
 
             document.getElementById('slider-m-val').innerText = m.toFixed(1);
             document.getElementById('slider-h0-val').innerText = h0.toFixed(1);
             document.getElementById('slider-mu-val').innerText = mu.toFixed(2);
+
             resetSimulation();
         }
 
         function resetSimulation() {
+            isPlaying = false;
+            lastTs = null;
             t = 0.0;
             x = XC - Math.sqrt(h0 / A);
             v = 0.0;
-            pausedByLoss = false;
             E0 = m * g * h0;
-            clearData();
-            pushSample();
-            charts.forEach(c => c.update());
+
+            precomputeTimeline();
             draw();
+            syncChartsToCurrentTime();
         }
 
-        const X0 = 60, PXM = 52.5, BASE = 230, PYM = 40;
+        const X0 = 60, PXM = 52.5, BASE = 205, PYM = 36;
         const sx = px => X0 + px * PXM;
         const sy = py => BASE - py * PYM;
 
@@ -320,7 +432,7 @@
             ctx.moveTo(toX, toY);
             ctx.lineTo(toX - headLength * Math.cos(angle - Math.PI / 6), toY - headLength * Math.sin(angle - Math.PI / 6));
             ctx.lineTo(toX - headLength * Math.cos(angle + Math.PI / 6), toY - headLength * Math.sin(angle + Math.PI / 6));
-            ctx.lineTo(toX, toY);
+            ctx.closePath();
             ctx.fill();
 
             ctx.font = '11px sans-serif';
@@ -335,46 +447,48 @@
             for (let px = 0; px <= XMAX + 1e-9; px += 0.1) ctx.lineTo(sx(px), sy(trackY(px)));
             ctx.lineTo(sx(XMAX), canvas.height);
             ctx.closePath();
-            ctx.fillStyle = mode === 'smooth' ? '#e5e7eb' : '#fde8e8';
+            ctx.fillStyle = mode === 'smooth' ? '#f1f5f9' : '#ffe4e6';
             ctx.fill();
 
-            ctx.strokeStyle = '#374151';
-            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 3.5;
             ctx.beginPath();
             for (let px = 0; px <= XMAX + 1e-9; px += 0.1) {
-                if (px === 0) ctx.moveTo(sx(px), sy(trackY(px))); else ctx.lineTo(sx(px), sy(trackY(px)));
+                if (px === 0) ctx.moveTo(sx(px), sy(trackY(px)));
+                else ctx.lineTo(sx(px), sy(trackY(px)));
             }
             ctx.stroke();
 
             ctx.setLineDash([6, 5]);
             ctx.lineWidth = 1;
-            ctx.strokeStyle = '#9ca3af';
+            ctx.strokeStyle = '#94a3b8';
             ctx.beginPath();
             ctx.moveTo(sx(0), sy(0));
             ctx.lineTo(sx(XMAX), sy(0));
             ctx.stroke();
-            ctx.fillStyle = '#6b7280';
+            ctx.fillStyle = '#64748b';
             ctx.font = '11px sans-serif';
             ctx.fillText('h = 0（位能零點）', sx(XC) - 48, sy(0) + 14);
 
-            ctx.strokeStyle = '#3b82f6';
+            ctx.strokeStyle = '#0284c7';
             ctx.beginPath();
             ctx.moveTo(sx(0), sy(h0));
             ctx.lineTo(sx(XMAX), sy(h0));
             ctx.stroke();
             ctx.setLineDash([]);
-            ctx.fillStyle = '#2563eb';
+            ctx.fillStyle = '#0369a1';
             ctx.fillText('起始高度 h₀ = ' + h0.toFixed(1) + ' m', sx(XC) - 52, sy(h0) - 6);
 
-            const r = 9 + 2 * m;
+            const r = 8 + 1.8 * m;
             const yp = trackDY(x);
-            const tx = PXM, ty = -yp * PXM * (PYM / PXM);
-            const len = Math.hypot(tx, ty);
+            const tx = PXM;
+            const ty = -yp * PYM;
+            const len = Math.hypot(tx, ty) || 1;
             const bx = sx(x) + (ty / len) * r;
             const by = sy(trackY(x)) - (tx / len) * r;
 
             ctx.setLineDash([2, 4]);
-            ctx.strokeStyle = '#6b7280';
+            ctx.strokeStyle = '#94a3b8';
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.moveTo(bx, by);
@@ -384,53 +498,75 @@
 
             ctx.beginPath();
             ctx.arc(bx, by, r, 0, Math.PI * 2);
-            ctx.fillStyle = '#60a5fa';
+            ctx.fillStyle = '#38bdf8';
             ctx.fill();
-            ctx.strokeStyle = '#1e3a8a';
+            ctx.strokeStyle = '#0369a1';
             ctx.lineWidth = 2;
             ctx.stroke();
 
-            const Lv = Math.max(-120, Math.min(120, v * 9));
+            const Lv = Math.max(-110, Math.min(110, v * 8));
             if (Math.abs(Lv) > 3) {
                 const ux = tx / len, uy = ty / len;
-                drawArrow(bx, by, bx + ux * Lv, by + uy * Lv, 'blue', 'v');
+                drawArrow(bx, by, bx + ux * Lv, by + uy * Lv, '#0284c7', 'v');
             }
 
-            const e = energies();
+            const e = getCurrentEnergies();
             document.getElementById('val-m').innerText = m.toFixed(1);
             document.getElementById('val-g').innerText = g;
             document.getElementById('val-mu').innerText = mu.toFixed(2);
             document.getElementById('val-t').innerText = t.toFixed(2);
             document.getElementById('val-h').innerText = trackY(x).toFixed(2);
             document.getElementById('val-v').innerText = v.toFixed(2);
+
             document.getElementById('e-total').innerText = E0.toFixed(1);
             document.getElementById('e-ke').innerText = e.ke.toFixed(1);
             document.getElementById('e-pe').innerText = e.pe.toFixed(1);
             document.getElementById('e-q').innerText = e.q.toFixed(1);
             document.getElementById('e-mech').innerText = e.mech.toFixed(1);
-            const pct = val => Math.max(0, Math.min(100, val / E0 * 100)) + '%';
+
+            const pct = val => Math.max(0, Math.min(100, (val / Math.max(1e-6, E0)) * 100)) + '%';
             document.getElementById('bar-ke').style.width = pct(e.ke);
             document.getElementById('bar-pe').style.width = pct(e.pe);
             document.getElementById('bar-q').style.width = pct(e.q);
         }
 
         function frame(ts) {
-            if (isPlaying && !pausedByLoss) {
+            if (isPlaying) {
                 if (lastTs !== null) {
                     const dt = Math.min(0.05, (ts - lastTs) / 1000) * speed;
-                    t += dt;
-                    stepPhysics(dt);
-                    if (!pausedByLoss && t - lastSample >= 0.05) {
-                        lastSample = t;
-                        pushSample();
+                    const nextT = Math.min(tTotalPlanned, t + dt);
+                    const actualDt = Math.max(0, nextT - t);
+                    t = nextT;
+
+                    if (actualDt > 0) {
+                        const nextState = stepState(x, v, mu, g, actualDt);
+                        x = nextState.x;
+                        v = nextState.v;
                     }
+
+                    if (t >= tTotalPlanned) {
+                        t = tTotalPlanned;
+                        isPlaying = false;
+                        lastTs = null;
+                    }
+                    draw();
+                    syncChartsToCurrentTime();
                 }
                 lastTs = ts;
-                draw();
             } else {
                 lastTs = null;
             }
             requestAnimationFrame(frame);
+        }
+
+        function notifyHeight() {
+            if (!window.parent || window.parent === window) return;
+            const root = document.getElementById('sim-root') || document.body;
+            const h = Math.ceil(root.getBoundingClientRect().height) + 28;
+            if (h > 0 && Math.abs(h - lastSentHeight) > 4) {
+                lastSentHeight = h;
+                window.parent.postMessage({ type: 'iframe-height', height: h }, '*');
+            }
         }
 
         document.getElementById('tab-smooth').addEventListener('click', () => setMode('smooth'));
@@ -438,20 +574,31 @@
         ['slider-m', 'slider-h0', 'slider-mu', 'gsel'].forEach(id =>
             document.getElementById(id).addEventListener('input', updatePhysicsParams));
         document.getElementById('speed').addEventListener('change', e => { speed = parseFloat(e.target.value); });
+
         document.getElementById('btn-play').addEventListener('click', () => {
-            if (!pausedByLoss) isPlaying = true;
+            if (t >= tTotalPlanned) {
+                resetSimulation();
+            } else {
+                precomputeTimeline();
+            }
+            isPlaying = true;
+            draw();
+            syncChartsToCurrentTime();
         });
-        document.getElementById('btn-pause').addEventListener('click', () => { isPlaying = false; });
+
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            isPlaying = false;
+            draw();
+            syncChartsToCurrentTime();
+        });
+
         document.getElementById('btn-reset').addEventListener('click', resetSimulation);
 
-        function reportHeight() {
-            if (window.parent !== window) {
-                window.parent.postMessage({ type: 'iframe-height', height: document.documentElement.scrollHeight }, '*');
-            }
-        }
-        window.addEventListener('load', reportHeight);
-        window.addEventListener('resize', reportHeight);
-        if (window.ResizeObserver) new ResizeObserver(reportHeight).observe(document.body);
+        window.addEventListener('load', () => {
+            notifyHeight();
+            setTimeout(notifyHeight, 250);
+        });
+        window.addEventListener('resize', notifyHeight);
 
         syncTabUI();
         updatePhysicsParams();
